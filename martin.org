@@ -223,10 +223,10 @@ For now I use the same theme for all my machines. This will be
 refactored later for allowing different themes.
 
 #+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (unless (package-installed-p 'almost-mono-themes)
+  (unless (package-installed-p 'gruvbox-theme)
     (package-refresh-contents)
-    (package-install 'almost-mono-themes))
-  (load-theme 'almost-mono-white t)
+    (package-install 'gruvbox-theme))
+  (load-theme 'gruvbox-dark-medium t)
   (setq-default cursor-type 'box)
 #+END_SRC
 
