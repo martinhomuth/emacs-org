@@ -1251,8 +1251,12 @@ decided to finally head over to projectile and give it a try.
 
 #+END_SRC
 
+#+begin_src emacs-lisp :tangle "init.el"
+  (use-package ripgrep
+    :ensure t)
+#+end_src
+
 #+RESULTS:
-: projectile-find-file
 
 * Latex
 
