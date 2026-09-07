@@ -1513,34 +1513,6 @@ Faces
                                     ("flagged" :foreground "red")))
 #+END_SRC
 
-Modeline
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (setq martin/notmuch-activity-string "")
-  (add-to-list 'global-mode-string '((:eval martin/notmuch-activity-string)) t)
-  (defun martin/get-notmuch-incoming-count ()
-    (string-trim
-     (shell-command-to-string
-      "notmuch count tag:unread AND tag:is-me")))
-  (defun martin/format-notmuch-mode-string (count)
-    (if (string= count "0") "" (concat "📨" count )))
-  (defun martin/update-notmuch-activity-string (&rest args)
-    (setq martin/notmuch-activity-string
-          (martin/format-notmuch-mode-string (martin/get-notmuch-incoming-count)))
-    (force-mode-line-update))
-  (add-hook 'notmuch-after-tag-hook 'martin/update-notmuch-activity-string)
-  (defcustom notmuch-presync-hook nil
-    "Hook run before notmuch is synchronised"
-    :type 'hook)
-  (defcustom notmuch-postsync-hook '(martin/update-notmuch-activity-string)
-    "Hook run after notmuch has been synchronised"
-    :type 'hook)
-
-#+END_SRC
-
-#+RESULTS:
-: martin/update-notmuch-activity-string
-
 * Learning
 
 
@@ -1934,8 +1906,7 @@ This defines the key commands for those, too.
 #+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
   (setq my-org-agenda-files-list (append
                                   (file-expand-wildcards "~/git/org-files/*.org")
-  				(file-expand-wildcards "~/git/org-files/gtd/*.org")
-  				(file-expand-wildcards "~/nextcloud-work/projects/*.org")
+  				(file-expand-wildcards "~/git/org-files/*/*.org")
   				  )
         org-agenda-files
         (delq nil
