@@ -309,10 +309,6 @@ to bother remote files too much slowing down tramp.
   ;; considering whitespaces and thus they are shown always and everywhere!
   (setq-default show-trailing-whitespace t)
   ;; but in some cases they are useless
-  (add-hook 'vterm-mode-hook
-            (lambda()
-              (setq show-trailing-whitespace nil)))
-
   ;; In commit mode we want to keep the 80 character limit
   (add-hook 'git-commit-mode-hook
             (lambda()
@@ -1073,6 +1069,17 @@ After realizing that auto-complete is dead lets switch to company.
 
 #+RESULTS:
 : er/contract-region
+
+** vterm
+
+#+begin_src emacs-lisp :tangle "init.el"
+  (use-package vterm
+    :ensure t
+    :init
+    (add-hook 'vterm-mode-hook
+              (lambda()
+                (setq show-trailing-whitespace nil))))
+#+end_src
 
 ** eshell
 
