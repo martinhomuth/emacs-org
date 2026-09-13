@@ -543,7 +543,7 @@ This section covers how buffer editing and navigation is done.
        ("q" nil "cancel"))))
 #+END_SRC
 
-** Snippets
+** Yassnippet
 
 From Sacha Chuas Configuration for testing
 
@@ -557,7 +557,8 @@ From Sacha Chuas Configuration for testing
       (yas-global-mode)
       (add-hook 'hippie-expand-try-functions-list 'yas-hippie-try-expand)
       (setq yas-key-syntaxes '("w_" "w_." "^ "))
-      (setq yas-snippet-dirs '("build/snippets/"))
+      (setq yas-snippet-dirs
+  	  (list (expand-file-name "build/snippets/" user-emacs-directory)))
       (setq yas-expand-only-for-last-commands nil)
       (yas-global-mode 1)
       (bind-key "\t" 'hippie-expand yas-minor-mode-map)))
@@ -603,6 +604,239 @@ The following block defines modifications for the expansion of snippets.
     (condition-case nil (or (my/hippie-expand-maybe nil) (insert "  "))))
 #+END_SRC
 
+*** Snippets
+:PROPERTIES:
+:header-args:text: :mkdirp yes :comments no :padline no :noweb no
+:END:
+
+**** c++-mode/New CPPUTest Test
+
+#+begin_src text :tangle "build/snippets/c++-mode/New CPPUTest Test"
+# -*- mode: snippet -*-
+# name: New CPPUTest Test
+# key: TST
+# --
+TEST($1, $1_${2:Function}_${3:Condition})
+{
+	$0
+}
+#+end_src
+
+**** c-mode/header
+
+#+begin_src text :tangle "build/snippets/c-mode/header"
+# -*- mode: snippet -*-
+# name: Create Header
+# key: hdr
+# --
+/**
+ ,* \class ${1:Classname}
+ ,*
+ ,* \ingroup ${2:Package Name}
+ ,*
+ ,* \brief $3
+ ,*
+ ,* $4
+ ,*/
+
+#ifndef __${1:$(upcase yas-text)}_H
+#define __${1:$(upcase yas-text)}_H
+
+$0
+
+#endif
+#+end_src
+
+**** c-mode/printk
+
+#+begin_src text :tangle "build/snippets/c-mode/printk"
+# -*- mode: snippet -*-
+# name: simple printk snippet
+# key: pk
+# --
+printk("$0\n");
+#+end_src
+
+**** c-mode/printk_function
+
+#+begin_src text :tangle "build/snippets/c-mode/printk_function"
+# -*- mode: snippet -*-
+# name: simple printk current function
+# key: pkf
+# --
+printk("%s\n", __FUNCTION__);
+#+end_src
+
+**** cc-mode/header
+
+#+begin_src text :tangle "build/snippets/cc-mode/header"
+# -*- mode: snippet -*-
+# name: Create Header
+# key: hdr
+# --
+/**
+ ,* \class ${1:Classname}
+ ,*
+ ,* \ingroup ${2:Package Name}
+ ,*
+ ,* \brief $3
+ ,*
+ ,* $4
+ ,*/
+
+#ifndef __${1:$(upcase yas-text)}_H
+#define __${1:$(upcase yas-text)}_H
+
+$0
+
+#endif
+#+end_src
+
+**** org-mode/oopcpp_class_header
+
+#+begin_src text :tangle "build/snippets/org-mode/oopcpp_class_header"
+# -*- mode: snippet -*-
+# name: OOPCPP Add Class/Header
+# key: classheader
+# --
+
+$0
+
+,#+BEGIN_SRC cpp :tangle include/${1:Filename}.h :main no
+
+,#+END_SRC
+
+,#+BEGIN_SRC cpp :tangle src/$2/$1.cpp :main no :comments org
+#include "$1.h"
+
+,#+END_SRC
+
+,#+BEGIN_SRC sh :tangle CMakeLists.txt
+  ADD_LIBRARY($1 src/${2:Folder}/$1.cpp)
+,#+END_SRC
+
+,#+BEGIN_SRC cpp :tangle test/$2/$1Test.cpp :main no :comments org
+#include "$1.h"
+,#+END_SRC
+
+,#+BEGIN_SRC sh :tangle CMakeLists.txt
+  ADD_EXECUTABLE($1Test test/$2/$1Test.cpp)
+  TARGET_LINK_LIBRARIES($1Test $1)
+,#+END_SRC
+#+end_src
+
+**** rst-mode/subsection
+
+#+begin_src text :tangle "build/snippets/rst-mode/subsection"
+# -*- mode: snippet -*-
+# name: Subsection
+# key: subsection
+# --
+${1:Subsection}
+#############
+
+$0
+#+end_src
+
+**** rst-mode/subsubsection
+
+#+begin_src text :tangle "build/snippets/rst-mode/subsubsection"
+# -*- mode: snippet -*-
+# name: Subsubsection
+# key: subsubsection
+# --
+${1:Subsection}
+,*************
+
+$0
+#+end_src
+
+**** rst-mode/title
+
+#+begin_src text :tangle "build/snippets/rst-mode/title"
+# -*- mode: snippet -*-
+# name: title
+# key: title
+# --
+,*************
+${1:Title}
+,*************
+
+$0
+#+end_src
+
+**** sh-mode/function
+
+#+begin_src text :tangle "build/snippets/sh-mode/function"
+# -*- mode: snippet -*-
+# name: Create function
+# key: defun
+# --
+
+#
+# ${2:Description}
+# args:
+#	${3:args}
+# return:
+#	${4:return}
+function ${1:FunctionName}()
+{
+	$0
+}
+#+end_src
+
+**** tex-mode/enumerate
+
+#+begin_src text :tangle "build/snippets/tex-mode/enumerate"
+# -*- mode: snippet -*-
+# name: Create enumerate
+# key: enumerate
+# --
+\begin{enumerate}
+  \item $0
+\end{enumerate}
+#+end_src
+
+**** tex-mode/frame
+
+#+begin_src text :tangle "build/snippets/tex-mode/frame"
+# -*- mode: snippet -*-
+# name: Create frame
+# key: frame
+# --
+\begin{frame}
+  \frametitle{${1:Title}}
+  \begin{itemize}
+    \item $0
+  \end{itemize}
+\end{frame}
+#+end_src
+
+**** tex-mode/itemize
+
+#+begin_src text :tangle "build/snippets/tex-mode/itemize"
+# -*- mode: snippet -*-
+# name: Create itemize
+# key: itemize
+# --
+\begin{itemize}
+  \item $0
+\end{itemize}
+#+end_src
+
+**** tex-mode/table
+
+#+begin_src text :tangle "build/snippets/tex-mode/table"
+# -*- mode: snippet -*-
+# name: Create basic table
+# key: table
+# --
+\begin{tabular}{${1:Layout}}
+    \hline
+    $0
+    \hline
+\end{tabular}
+#+end_src
 ** Ediff
 
 Make sure ediff does not spawn another frame.
@@ -1648,7 +1882,7 @@ Use shellcheck
   (require 'project)
 
   (defun project-find-go-module (dir)
-    (when-let ((root (locate-dominating-file dir "go.mod")))
+    (when-let* ((root (locate-dominating-file dir "go.mod")))
       (cons 'go-module root)))
 
   (cl-defmethod project-root ((project (head go-module)))
