@@ -83,6 +83,9 @@ Just to make sure specific things are loaded as soon as possible
   (add-to-list 'load-path "~/elisp/org-mode/lisp")
   (add-to-list 'load-path "~/elisp/org-mode/contrib/lisp")
   (add-to-list 'load-path "/usr/share/emacs/site-lisp")
+
+  (setenv "LSP_USE_PLISTS" "true")
+  (setq lsp-use-plists t)
 #+end_src
 
 Emacs-solo showed me some performance hacks that seems to be valuable
@@ -1767,7 +1770,6 @@ Find the ccls executable first
 #+RESULTS: find-ccls
 
 #+BEGIN_SRC emacs-lisp
-  (setq lsp-use-plists t)
   (use-package ccls
     :ensure t
     :init
