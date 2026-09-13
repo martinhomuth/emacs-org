@@ -1,6 +1,7 @@
 #+TITLE: Literate Emacs Configuration
 #+AUTHOR: Martin Homuth
 #+EMAIL: martin@followthestack.tech
+#+PROPERTY: header-args:emacs-lisp :tangle no :mkdirp yes :comments link :results silent
 
 Inspired by [[https://protesilaos.com/][Protesilaos Stavrou]] I changed my Emacs configuration to a
 literate configuration. That especially includes a structuring process
@@ -10,10 +11,19 @@ as follows
 
 - early-init.el
 - init.el
-- mh-modules
-- mh-lisp
+- modules
+- lisp
 
-* Structural Commands
+
+* Build and Installation
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/init.el
+:END:
+
+This section covers all the tangling instructions for the literate configuration nature of this file. It contains tangle
+instructions, installation instructions around emacs itself and additional checks.
+
+** Structural Commands
 
 To ensure the modules are loaded properly, they need to be adeed to
 the load path and all modules have to be required. For now we
@@ -21,20 +31,10 @@ explicitly require them, but in the future I'd like to have a macro
 for it to automatically obtain the provisioning and requirement via
 the =init.el=.
 
-#+begin_src emacs-lisp :tangle "init.el"
-  (mapc
-   (lambda (string)
-     (add-to-list 'load-path (locate-user-emacs-file string)))
-   '("mh-lisp" "mh-modules"))
-#+end_src
-
-#+RESULTS:
-| mh-lisp | mh-modules |
-
 Also I want to make sure that this file is always tangled as soon as
 it is saved.
 
-#+begin_src emacs-lisp :tangle "init.el"
+#+begin_src emacs-lisp
   (defun mh--enable-tangle-on-save()
     """
      Tangles the main org file to new emacs configuration files.
@@ -51,52 +51,20 @@ it is saved.
   (add-hook 'org-mode-hook 'mh--enable-tangle-on-save)
 #+end_src
 
-#+RESULTS:
-| mh--tangle-this-file | flycheck-handle-save | t |
+* Startup and Packages
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle "build/init.el"
+:END:
 
-* Personal Information
-
-If for some reason any application will need personal information,
-here they are ;-)
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (setq user-full-name "Martin Homuth")
-#+END_SRC
-
-#+RESULTS:
-: Martin Homuth
-
-Load all the things I don't like to share with the world or think is
-better be extracted from this file.
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (let ((file (expand-file-name "~/.emacs.d/secrets.el")))
-    (if (file-exists-p file)
-        (load file)))
-#+END_SRC
-
-#+RESULTS:
-: t
-
-#+begin_src emacs-lisp :tangle "init.el"
-  ;;; mail address based on username
-  (setq user-mail-address
-        (let ((username (getenv "USER")))
-          (cond ((string= username "martin") "martin@followthestack.tech")
-                ((string= username "mhomuth") "mh@emlix.com")
-                "martin@followthestack.tech")))
-
-#+end_src
-
-* Emacs Initialization
-
-These settings are for emacs internals, nothing specific.
+This section covers the startup of emacs and makes sure not everything is loaded in advdance and optimizes the overall
+startup time. The general package management configuration and the internal module definition/selection is performed
+here.
 
 ** the =early-init.el= file
 
 Just to make sure specific things are loaded as soon as possible
 
-#+begin_src emacs-lisp :tangle early-init.el
+#+begin_src emacs-lisp :tangle "early-init.el"
   (setq custom-file (expand-file-name "custom.el" (concat (getenv "HOME") "/.emacs.d/")))
   (when (file-exists-p custom-file)
     (load custom-file))
@@ -104,11 +72,6 @@ Just to make sure specific things are loaded as soon as possible
   (add-to-list 'load-path "~/elisp/org-mode/lisp")
   (add-to-list 'load-path "~/elisp/org-mode/contrib/lisp")
   (add-to-list 'load-path "/usr/share/emacs/site-lisp")
-
-  (mapc
-   (lambda (string)
-     (add-to-list 'load-path (locate-user-emacs-file string)))
-   '("mh-lisp" "mh-modules"))
 #+end_src
 
 Emacs-solo showed me some performance hacks that seems to be valuable
@@ -128,11 +91,13 @@ Emacs-solo showed me some performance hacks that seems to be valuable
   (setq vc-handled-backends '(Git))
 #+end_src
 
-** the final =init.el= call to submodules
+** Entrypoint
+
+As I don't want to pass specific parameters to the Emacs start, I add a entrypoint script.
 
 #+begin_src emacs-lisp :tangle "init.el"
-  (require 'mh-org)
-  (require 'mh-go)
+  (load (expand-file-name "build/init.el" user-emacs-directory)
+      nil 'nomessage)
 #+end_src
 
 ** add Package Sources
@@ -140,7 +105,7 @@ Emacs-solo showed me some performance hacks that seems to be valuable
 Use additional sources for the packages, and ensure that use-package
 is available
 
-#+BEGIN_SRC emacs-lisp :tangle early-init.el
+#+BEGIN_SRC emacs-lisp
   (setq package-archives
         '(("gnu-elpa" . "https://elpa.gnu.org/packages/")
           ("nongnu" . "https://elpa.nongnu.org/nongnu/")
@@ -157,93 +122,86 @@ is available
     (package-install 'use-package))
   (eval-when-compile
     (require 'use-package))
-
 #+END_SRC
 
-** Emacs Fonts and Locale
+** Module definition
 
-I guess I set fonts manually.. Maybe there is a better way for this.
+#+begin_src emacs-lisp
+  (add-to-list 'load-path
+  	     (expand-file-name "build/modules" user-emacs-directory))
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  ;; TODO: add default font and fontsize
-  (defvar mh-fontsize 12)
-  (add-to-list 'default-frame-alist
-               `(font . ,(concat "Iosevka Term-" (number-to-string mh-fontsize))))
+  (defvar mh-enabled-modules
+    '(mh-core
+      mh-ui
+      mh-editing
+      mh-projects
+      mh-org
+      mh-org-gtd
+      mh-org-roam
+      mh-org-publish
+      mh-prog
+      mh-lang-c
+      mh-lang-go
+      mh-lang-shell
+      mh-mail
+      mh-tools
+      ))
 
-  ;; Treat clipboard as UTF-8 string first
-  (setq x-select-request-type '(UTF8_STRING COMPOUND_TEXT TEXT STRING))
-
-  ;; see https://github.com/rolandwalker/unicode-fonts
-  (use-package unicode-fonts
-    :ensure t
-    :config
-    (unicode-fonts-setup))
-#+END_SRC
-
-#+RESULTS:
-: t
-
-** Window Handling
-
-As of yet I never tried understanding how window positioning and
-sizing works by default. Thanks to [[https://www.youtube.com/watch?v=-H2nU0rsUMY][System Crafters]] I started to
-understand it a bit more, this is the first step towards a fully
-customized setup that fits my needs - and before I dive into the
-manual.
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (setq display-buffer-base-action
-        '((display-buffer-reuse-window
-           display-buffer-reuse-mode-window
-           display-buffer-same-window
-           display-buffer-in-previous-window)
-          . ((mode . (org-mode helpful-mode help-mode)))))
+  (mapc #'require mh-enabled-modules)
 #+end_src
-
-** Simple Terminal (st) fixup
-
-With st I experienced a rather large delay when opening files with
-emacsclient that initially showed some other buffer before switching
-to the desired file. The following hack should prevent this, for
-whatever reason.
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (if (not (assoc "xterm-256color" term-file-aliases))
-      (setq term-file-aliases (cons '("xterm-256color" . "rxvt")
-                                    term-file-aliases)))
-  (if (not (assoc "st" term-file-aliases))
-      (setq term-file-aliases (cons '("st" . "xterm-256color")
-                                    term-file-aliases)))
-
-#+end_src
-
-** Themes
-
-For now I use the same theme for all my machines. This will be
-refactored later for allowing different themes.
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (unless (package-installed-p 'gruvbox-theme)
-    (package-refresh-contents)
-    (package-install 'gruvbox-theme))
-  (load-theme 'gruvbox-dark-medium t)
-  (setq-default cursor-type 'box)
-#+END_SRC
-
-#+RESULTS:
-: box
 
 ** Emacs-Server
 
 Starting the server at emacs start should be handy someday..
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (if (or (not (fboundp 'server-running-p))
           (not (server-running-p)))
       (server-start))
 #+END_SRC
 
 #+RESULTS:
+
+* Core
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-core.el
+:END:
+
+In this section the general Emacs configuration is done. Everything that needs to be individualized between different
+hosts Emacs is executed on is located here.
+
+** Personal Information
+If for some reason any application will need personal information,
+here they are ;-)
+
+#+BEGIN_SRC emacs-lisp
+  (setq user-full-name "Martin Homuth")
+#+END_SRC
+
+#+RESULTS:
+: Martin Homuth
+
+Load all the things I don't like to share with the world or think is
+better be extracted from this file.
+
+#+BEGIN_SRC emacs-lisp
+  (let ((file (expand-file-name "~/.emacs.d/secrets.el")))
+    (if (file-exists-p file)
+        (load file)))
+#+END_SRC
+
+#+RESULTS:
+: t
+
+#+begin_src emacs-lisp
+  ;;; mail address based on username
+  (setq user-mail-address
+        (let ((username (getenv "USER")))
+          (cond ((string= username "martin") "martin@followthestack.tech")
+                ((string= username "mhomuth") "mh@emlix.com")
+                "martin@followthestack.tech")))
+
+#+end_src
 
 ** Backup
 
@@ -255,7 +213,7 @@ If this variable is nil, or it fails to match a filename, the backup
 is made in the original file's directory. This is what I really don't
 want.
 
-#+BEGIN_SRC emacs-lisp :tangle early-init.el
+#+BEGIN_SRC emacs-lisp
   (setq backup-directory-alist '(("." . "~/.emacs.d/backups")))
 #+END_SRC
 
@@ -266,7 +224,7 @@ repositories current by some means. As the files are always opened and essential
 that the opened buffers are current all the time. global-auto-revert-mode does the trick, but we need to make sure not
 to bother remote files too much slowing down tramp.
 
-#+begin_src emacs-lisp :tangle "init.el"
+#+begin_src emacs-lisp
   (global-auto-revert-mode)
   (setq auto-revert-remote-files nil)   ;; t makes tramp slow
 #+end_src
@@ -275,7 +233,7 @@ to bother remote files too much slowing down tramp.
 
 ** General Configuration
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (tooltip-mode -1)
   (tool-bar-mode -1)
   (menu-bar-mode -1)
@@ -320,7 +278,7 @@ to bother remote files too much slowing down tramp.
 
 A good addition is to toggle every whitespace character on demand.
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (global-set-key (kbd "C-c T w") 'whitespace-mode)
   (setq whitespace-line-column nil
         whitespace-display-mappings '((space-mark 32 [183] [46])
@@ -332,18 +290,15 @@ A good addition is to toggle every whitespace character on demand.
 
 I found showing line numbers on the side to be rather helpful in general so I will try to enable them all the time.
 
-#+begin_src emacs-lisp :tangle "init.el"
+#+begin_src emacs-lisp
   (setq display-line-numbers-type 'relative)
   (add-hook 'prog-mode-hook #'display-line-numbers-mode)
   (add-hook 'text-mode-hook #'display-line-numbers-mode)
 #+end_src
 
-#+RESULTS:
-| display-line-numbers-mode | text-mode-hook-identify |
-
 Elisp overlay evaluation appears to be a rather nice feature.
 
-#+begin_src emacs-lisp :tangle "init.el"
+#+begin_src emacs-lisp
   ;; ELISP evaluations show results in an overlay
   (defun mh/eval-last-sexp-overlay (arg)
     "Eval last sexp and show result inline as overlay.
@@ -366,12 +321,155 @@ Elisp overlay evaluation appears to be a rather nice feature.
   (global-set-key (kbd "C-x C-e") #'mh/eval-last-sexp-overlay)
 #+end_src
 
+** Exit Confirmation
+
+Even though unsaved buffers saved me lots of times due to prompting
+for save, it happened quite often that I closed Emacs because of
+mistyping. Maybe a confirmation helps and is not really annoying -
+when in window system.
+
+#+BEGIN_SRC emacs-lisp
+  (defun martin-save-buffers-kill-emacs-with-confirm ()
+    "Thanks to jsled for this method"
+    (interactive)
+    (if (window-system)
+        (if (null current-prefix-arg)
+  	  (if (y-or-n-p "Are you sure you want to quit?")
+  	      (save-buffers-kill-emacs))
+  	(save-buffers-kill-emacs))
+      (save-buffers-kill-terminal)))
+  (global-set-key "\C-x\C-c" 'martin-save-buffers-kill-emacs-with-confirm)
+#+END_SRC
+
 #+RESULTS:
-: mh/eval-last-sexp-overlay
+: martin-save-buffers-kill-emacs-with-confirm
+
+** Key Bindings
+
+#+BEGIN_SRC emacs-lisp
+  ;; General
+  (global-set-key "\C-w" 'backward-kill-word)
+  (global-set-key "\C-x\C-k" 'kill-region)
+  (global-set-key (kbd "C-S-r") 'isearch-backward-regexp)
+  (global-set-key (kbd "C-S-s") 'isearch-forward-regexp)
+  (global-unset-key (kbd "C-z")) ;; who needs that anyways?
+  (global-set-key (kbd "M-o") 'other-window)
+  (global-set-key (kbd "M-O") 'mh-prev-other-window)
+  (global-set-key (kbd "M-SPC") 'mark-sexp)
+  (global-unset-key "\C-xf")
+  (global-set-key [f1] 'eshell)
+  (global-set-key (kbd "C-x g") 'magit-status)
+  (global-set-key (kbd "C-x b") 'magit-blame-echo)
+  (global-set-key (kbd "C-x C-b") 'switch-to-buffer)
+  (global-set-key (kbd "C-+") 'text-scale-increase)
+  (global-set-key (kbd "C--") 'text-scale-decrease)
+  (global-set-key (kbd "C-c o") 'ff-find-other-file)
+  (global-set-key (kbd "C-x r l") 'counsel-bookmark)
+  (global-set-key (kbd "<f1>") 'vterm)
+  (global-set-key (kbd "M-u") 'upcase-dwim)
+  (global-set-key (kbd "M-l") 'downcase-dwim)
+  (global-set-key (kbd "M-c") 'capitalize-dwim)
+  (global-set-key (kbd "M-/") 'comment-or-uncomment-region)
+#+END_SRC
+
+** Module Provisioning
+#+begin_src emacs-lisp
+  (provide 'mh-core)
+#+end_src
+
+* UI
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-ui.el
+:END:
+
+This section covers how Emacs looks and feels.
+
+** Emacs Fonts and Locale
+
+I guess I set fonts manually.. Maybe there is a better way for this.
+
+#+BEGIN_SRC emacs-lisp
+  ;; TODO: add default font and fontsize
+  (defvar mh-fontsize 12)
+  (add-to-list 'default-frame-alist
+               `(font . ,(concat "Iosevka Term-" (number-to-string mh-fontsize))))
+
+  ;; Treat clipboard as UTF-8 string first
+  (setq x-select-request-type '(UTF8_STRING COMPOUND_TEXT TEXT STRING))
+
+  ;; see https://github.com/rolandwalker/unicode-fonts
+  (use-package unicode-fonts
+    :ensure t
+    :config
+    (unicode-fonts-setup))
+#+END_SRC
+
+#+RESULTS:
+: t
+
+** Window Handling
+
+As of yet I never tried understanding how window positioning and
+sizing works by default. Thanks to [[https://www.youtube.com/watch?v=-H2nU0rsUMY][System Crafters]] I started to
+understand it a bit more, this is the first step towards a fully
+customized setup that fits my needs - and before I dive into the
+manual.
+
+#+begin_src emacs-lisp
+  (setq display-buffer-base-action
+        '((display-buffer-reuse-window
+           display-buffer-reuse-mode-window
+           display-buffer-same-window
+           display-buffer-in-previous-window)
+          . ((mode . (org-mode helpful-mode help-mode)))))
+#+end_src
+
+** Themes
+
+For now I use the same theme for all my machines. This will be
+refactored later for allowing different themes.
+
+#+BEGIN_SRC emacs-lisp
+  (unless (package-installed-p 'gruvbox-theme)
+    (package-refresh-contents)
+    (package-install 'gruvbox-theme))
+  (load-theme 'gruvbox-light-soft t)
+  (setq-default cursor-type 'box)
+#+END_SRC
+
+#+RESULTS:
+: box
+
+** Beacon
+
+Instead of using my own stuff, switch to beacon mode as it looks very
+promising.
+
+#+begin_src emacs-lisp
+  (use-package beacon
+    :ensure t
+    :config
+    (beacon-mode 1))
+#+end_src
+
+#+RESULTS:
+: t
+
+** Module Provisioning
+#+begin_src emacs-lisp
+  (provide 'mh-ui)
+#+end_src
+
+* Editing
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-editing.el
+:END:
+
+This section covers how buffer editing and navigation is done.
 
 ** Ivy
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (use-package counsel
     :ensure t)
   (use-package ivy :ensure t
@@ -409,11 +507,9 @@ Elisp overlay evaluation appears to be a rather nice feature.
     :after (ivy hydra))
 #+END_SRC
 
-#+RESULTS:
-
 ** Hydra
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (use-package hydra
     :ensure ace-window
     :ensure hydra
@@ -447,51 +543,11 @@ Elisp overlay evaluation appears to be a rather nice feature.
        ("q" nil "cancel"))))
 #+END_SRC
 
-#+RESULTS:
-
-** Exit Confirmation
-
-Even though unsaved buffers saved me lots of times due to prompting
-for save, it happened quite often that I closed Emacs because of
-mistyping. Maybe a confirmation helps and is not really annoying -
-when in window system.
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (defun martin-save-buffers-kill-emacs-with-confirm ()
-    "Thanks to jsled for this method"
-    (interactive)
-    (if (window-system)
-        (if (null current-prefix-arg)
-  	  (if (y-or-n-p "Are you sure you want to quit?")
-  	      (save-buffers-kill-emacs))
-  	(save-buffers-kill-emacs))
-      (save-buffers-kill-terminal)))
-  (global-set-key "\C-x\C-c" 'martin-save-buffers-kill-emacs-with-confirm)
-#+END_SRC
-
-#+RESULTS:
-: martin-save-buffers-kill-emacs-with-confirm
-
-** Beacon
-
-Instead of using my own stuff, switch to beacon mode as it looks very
-promising.
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (use-package beacon
-    :ensure t
-    :config
-    (beacon-mode 1))
-#+end_src
-
-#+RESULTS:
-: t
-
 ** Snippets
 
 From Sacha Chuas Configuration for testing
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (use-package yasnippet
     :ensure t
     :diminish yas-minor-mode ;; used to remove mode line information that is not used
@@ -501,16 +557,15 @@ From Sacha Chuas Configuration for testing
       (yas-global-mode)
       (add-hook 'hippie-expand-try-functions-list 'yas-hippie-try-expand)
       (setq yas-key-syntaxes '("w_" "w_." "^ "))
-      (setq yas-snippet-dirs '("~/.emacs.d/snippets/"))
+      (setq yas-snippet-dirs '("build/snippets/"))
       (setq yas-expand-only-for-last-commands nil)
       (yas-global-mode 1)
       (bind-key "\t" 'hippie-expand yas-minor-mode-map)))
 #+END_SRC
 
-#+RESULTS:
-: t
+The following block defines modifications for the expansion of snippets.
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (setq default-cursor-color "gray")
   (setq yasnippet-can-fire-cursor-color "purple")
 
@@ -548,146 +603,19 @@ From Sacha Chuas Configuration for testing
     (condition-case nil (or (my/hippie-expand-maybe nil) (insert "  "))))
 #+END_SRC
 
-#+RESULTS:
-: my/insert-space-or-expand
-
-** Dashboard
-
-#+BEGIN_SRC emacs-lisp :tangle no
-  (defun mh-dashboard-insert-inbox (list-size)
-    "Add the list of LIST-SIZE items of inbox items"
-    (require 'org)
-    (let ((org-files (org-files-list)))
-      (dashboard-insert-section "INBOX: " nil list-size "i" nil nil)))
-
-  (defun mh-idle-switch-to-dashboard()
-    (interactive)
-    (switch-to-buffer "*dashboard*")
-    (dashboard-refresh-buffer)
-    (delete-other-windows))
-
-  (use-package all-the-icons
-    :ensure t)
-
-  (use-package dashboard
-    :ensure t
-    :config
-    (dashboard-setup-startup-hook)
-    (setq initial-buffer-choice (lambda () (get-buffer "*dashboard*"))
-          dashboard-items '((inbox . 20)
-                            (agenda . 10)
-                            (projects . 5)
-                            (bookmarks . 5))
-          dashboard-center-content t
-          dashboard-set-heading-icons t
-          dashboard-set-file-icons t
-          dashboard-set-navigator t)
-
-    (add-to-list 'dashboard-item-generators '(inbox . mh-dashboard-insert-inbox))
-
-    (run-with-idle-timer 300 t 'mh-idle-switch-to-dashboard))
-#+END_SRC
-
-#+RESULTS:
-: t
-
-** Timeclock
-
-Tracking time in a different way than before. Lets use
-timeclock.el. Connecting `display-time-mode` to this functionality
-might not be the best way, but for now I think that fits only here
-well.
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (defun mh__current-calendar-week ()
-    "Return the current ISO 8601 calendar week number as an integer."
-    (let* ((time (current-time))
-           (decoded (decode-time time))
-           (day (nth 3 decoded))
-           (month (nth 4 decoded))
-           (year (nth 5 decoded)))
-      (car (calendar-iso-from-absolute
-            (calendar-absolute-from-gregorian (list month day year))))))
-
-  (defun mh__add-leading-zero(value)
-    "Adds a leading zero if the length of VALUE is 1"
-    (let ((ret value))
-      (when (length= ret 1)
-        (setq ret (concat "0" ret)))
-        ret)
-    )
-
-  (defun mh__update-timeclock-file-daily()
-      "Updates the variable `timeclock-file` once per day"
-      (setq timeclock-file (concat "~/nextcloud-work/timelog/cw" (mh__add-leading-zero (number-to-string (mh__current-calendar-week))) "_" (number-to-string (nth 5 (decode-time (current-time)))))))
-
-  (use-package timeclock
-    :ensure t
-    :init
-    (display-time-mode)
-    (timeclock-mode-line-display)
-    (mh__update-timeclock-file-daily)
-    (run-at-time "1 hour" 3600 #'mh__update-timeclock-file-daily)
-    :config
-    (define-key ctl-x-map "ti" 'timeclock-in)
-    (define-key ctl-x-map "to" 'timeclock-out)
-    (define-key ctl-x-map "tc" 'timeclock-change)
-    (define-key ctl-x-map "tr" 'timeclock-reread-log)
-    (define-key ctl-x-map "tu" 'timeclock-update-mode-line)
-    (define-key ctl-x-map "tw" 'timeclock-when-to-leave-string)
-    (define-key ctl-x-map "tR" 'timeclock-generate-report)
-    (add-hook 'kill-emacs-query-functions #'timeclock-query-out)
-    (setq display-time-load-average nil
-          timeclock-relative nil))
-#+end_src
-
-#+RESULTS:
-: t
-
-** Key Bindings
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  ;; General
-  (global-set-key "\C-w" 'backward-kill-word)
-  (global-set-key "\C-x\C-k" 'kill-region)
-  (global-set-key (kbd "C-S-r") 'isearch-backward-regexp)
-  (global-set-key (kbd "C-S-s") 'isearch-forward-regexp)
-  (global-unset-key (kbd "C-z")) ;; who needs that anyways?
-  (global-set-key (kbd "M-o") 'other-window)
-  (global-set-key (kbd "M-O") 'mh-prev-other-window)
-  (global-set-key (kbd "M-SPC") 'mark-sexp)
-  (global-unset-key "\C-xf")
-  (global-set-key [f1] 'eshell)
-  (global-set-key (kbd "C-x g") 'magit-status)
-  (global-set-key (kbd "C-x b") 'magit-blame-echo)
-  (global-set-key (kbd "C-x C-b") 'switch-to-buffer)
-  (global-set-key (kbd "C-+") 'text-scale-increase)
-  (global-set-key (kbd "C--") 'text-scale-decrease)
-  (global-set-key (kbd "C-c o") 'ff-find-other-file)
-  (global-set-key (kbd "C-x r l") 'counsel-bookmark)
-  (global-set-key (kbd "<f1>") 'vterm)
-  (global-set-key (kbd "M-u") 'upcase-dwim)
-  (global-set-key (kbd "M-l") 'downcase-dwim)
-  (global-set-key (kbd "M-c") 'capitalize-dwim)
-  (global-set-key (kbd "M-/") 'comment-or-uncomment-region)
-#+END_SRC
-
-* Ediff
+** Ediff
 
 Make sure ediff does not spawn another frame.
 
-#+begin_src emacs-lisp :tangle "init.el"
+#+begin_src emacs-lisp
   (setq ediff-split-window-function 'split-window-horizontally
         ediff-window-setup-function 'ediff-setup-windows-plain)
 #+end_src
 
-#+RESULTS:
-: ediff-setup-windows-plain
-
 And ensure that the colors do not work against me when using the
 gruvbox theme.
 
-#+begin_src emacs-lisp :tangle "init.el"
+#+begin_src emacs-lisp
   (custom-set-faces
    '(ediff-current-diff-A ((t (:foreground "Black"))))
    '(ediff-fine-diff-A ((t (:foreground "Black"))))
@@ -699,164 +627,11 @@ gruvbox theme.
    '(Info-quoted ((t (:slant oblique :weight bold)))))
 #+end_src
 
-#+RESULTS:
-
-* Pomodoro Timer
-
-I am using the pomodoro technique for focus sessions and the org-mode
-built-in timer gives me all the things that I need. So first we are
-defining the required keybinds:
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (global-set-key (kbd "C-x p i") 'mh-pomodoro-start-focus)
-  (global-set-key (kbd "C-x p b") 'mh-pomodoro-start-break)
-  (global-set-key (kbd "C-x p o") 'mh-pomodoro-stop)
-  (global-set-key (kbd "C-x p r") 'mh-pomodoro-remaining-time)
-#+end_src
-
-Then we need the functions of course. Starting the focus period (as
-well as all other functions) are based on 'org-timer-set-timer with
-a predefined value for a pomodoro: 25 minutes. It should also notify
-me additionally about the timer being started, similarly as it
-notifies me about the finished timer:
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (require 'notifications)
-  (defun mh-pomodoro-start-focus()
-    """ Starts a focus period """
-    (interactive)
-    (let ((focus-period 25))
-      (notifications-notify
-       :title "Focus period started"
-       :on-action 'mh-pomodoro-start-focus
-       :timeout 1500
-       )
-
-      (org-timer-set-timer focus-period)))
-#+end_src
-
-A break is basically the same with only 5 minutes to go.
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (defun mh-pomodoro-start-break()
-    """ Starts a break period """
-    (interactive)
-    (let ((break-period 5))
-      (notifications-notify
-       :title "Break period started"
-       :on-action 'mh-pomodoro-start-focus
-       :timeout 1500
-       )
-      (org-timer-set-timer break-period)))
-#+end_src
-
-And finally to stop the timer, we use the appropriate function
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (defun mh-pomodoro-stop()
-    """ Stops the pomodoro timer """
-    (interactive)
-    (notifications-notify
-     :title "Pomodoro Timer stopped"
-     :on-action 'mh-pomodoro-start-focus
-     :timeout 1500
-     )
-    (org-timer-stop))
-#+end_src
-
-As having timer is nice and all, a little bit more feedback is
-required. I simply use some downloaded bell sound for that, which is
-stored in the nextcloud thus available on all machines.
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (setq org-clock-sound "~/nextcloud-private/Martin/bell.wav")
-#+end_src
-
-In between sessions it is also helpful to be able to obtain the
-current remaining time. This should be retrievable and also notified
-to the system.
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (defun mh-pomodoro-remaining-time()
-    """ Reports the remaining time """
-    (interactive)
-    (let ((remaining-time (org-timer-show-remaining-time)))
-      (notifications-notify
-       :title "Remaining time"
-       :body remaining-time
-       :timeout 1500
-       )))
-#+end_src
-
-* Blog
-
-** org-publish
-
-Thanks to [[https://diego.codes/post/blogging-with-org/][Diego Vicente]] for his post on blogging with emacs as a
-starting point. For the time being I'm going to go with his
-configuration until the blog is somewhat running.
-
-#+BEGIN_SRC emacs-lisp
-  (use-package ox-publish
-    :init
-
-    (setq my-blog-header-file "~/blogtest/org/partials/header.html"
-          my-blog-footer-file "~/blogtest/org/partials/footer.html"
-          org-html-validation-link nil)
-
-    ;; Load partials on memory
-    (defun my-blog-header (arg)
-      (with-temp-buffer
-        (insert-file-contents my-blog-header-file)
-        (buffer-string)))
-
-    (defun my-blog-footer (arg)
-      (with-temp-buffer
-        (insert-file-contents my-blog-footer-file)
-        (buffer-string)))
-
-    (defun filter-local-links (link backend info)
-      "Filter that converts all the /index.html links to /"
-      (if (org-export-derived-backend-p backend 'html)
-          (replace-regexp-in-string "/index.html" "/" link)))
-
-    (setq org-publish-project-alist
-          '(("blog-notes"
-             :base-directory "~/blogtest/org"
-             :base-extension "org"
-             :publishing-directory "~/blogtest/public"
-             :recursive t
-             :publishing-function org-html-publish-to-html
-             :headline-levels 4
-             :section-numbers nil
-             :html-head nil
-             :html-head-include-default-style nil
-             :html-head-include-scripts nil
-             :html-preamble my-blog-header
-             :html-postamble my-blog-footer)
-
-            ("blog-static"
-             :base-directory "~/blogtest/org/"
-             :base-extension "css\\|js\\|png\\|jpg\\|gif\\|pdf\\|mp3\\|ogg\\|swf\\|eot\\|svg\\|woff\\|woff2\\|ttf"
-             :publishing-directory "~/blogtest/public"
-             :recursive t
-             :publishing-function org-publish-attachment
-             )
-
-            ("blog" :components ("blog-notes" "blog-static")))))
-
-  (add-to-list 'org-export-filter-link-functions 'filter-local-links)
-#+END_SRC
-
-#+RESULTS:
-| filter-local-links |
-
-* Navigation
 ** Scrolling
 
 For some reason I wanted to try scrolling by page and recenter the cursor. Now lets try this with smoother scrolling.
 
-#+begin_src emacs-lisp :tangle "init.el"
+#+begin_src emacs-lisp
   (setopt scroll-step 1
   	scroll-margin 5
   	scroll-conservatively 101)
@@ -867,7 +642,7 @@ For some reason I wanted to try scrolling by page and recenter the cursor. Now l
 Moving by sentence does expect a sentence to end on two spaces. As I am no writer and this is nothing I really encounter
 in real life, let's adjust this
 
-#+begin_src emacs-lisp :tangle "init.el"
+#+begin_src emacs-lisp
   (setq sentence-end-double-space nil)
 #+end_src
 
@@ -877,7 +652,7 @@ in real life, let's adjust this
 
 Thanks to Howard Abrams for this neat function!
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (defun smarter-move-beginning-of-line (arg)
     "Move point back to indentation of beginning of line.
 
@@ -907,14 +682,12 @@ Thanks to Howard Abrams for this neat function!
 
 #+END_SRC
 
-#+RESULTS:
-: smarter-move-beginning-of-line
 ** Previous other window
 
 As there appears not to be any simple function to return to the
 previous window instead of directly passing a negative argument to
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (defun mh-prev-other-window()
     "Simple function wrapper to `other-window' with a negative argument"
     (interactive)
@@ -928,7 +701,7 @@ buffer of that file, which is not what I usually want. Taken from [[http://zck.m
 is a method to not just rename the file but also the buffer associated
 with the file.
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (defun move-file (new-location)
     "Write this file to NEW-LOCATION, and delete the old one."
     (interactive (list (if buffer-file-name
@@ -949,115 +722,9 @@ with the file.
   (bind-key "C-x C-m" 'move-file)
 #+END_SRC
 
-** Dired
-
-Handling dired buffers is kind of cumbersome for me, especially
-because opening a folder means more buffers for every folder I
-enter. This is not bad per se, but not really what I would
-like. Following the great emacs news by Sacha Chua, I found [[http://xenodium.com/#drill-down-emacs-dired-with-dired-subtree][this]] on
-reddit:
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (use-package dired-subtree
-    :ensure t
-    :after dired
-    :config
-    (setq dired-subtree-use-backgrounds nil)
-    (bind-key "<tab>" #'dired-subtree-toggle dired-mode-map)
-    (bind-key "<backtab>" #'dired-subtree-cycle dired-mode-map))
-#+END_SRC
-
-#+RESULTS:
-: t
-
-It is fairly often required to calculate the hash of a file to make sure it is the right one and get that hash into the
-clipboard. So we create a function that calculates that hash, prints it to the *Message* buffer and copies it to the kill
-ring.
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (defun mh/dired-copy-sha256 ()
-    "Compute sha256 of the file at point in Dired and copy it."
-    (interactive)
-    (let* ((file (dired-get-file-for-visit))
-           (hash (string-trim
-                  (shell-command-to-string
-                   (format "sha256sum %s | awk '{print $1}'"
-                           (shell-quote-argument file))))))
-      (kill-new hash)
-      (message "sha256: %s (copied)" hash)))
-
-  (with-eval-after-load 'dired
-    (define-key dired-mode-map (kbd "h") #'mh/dired-copy-sha256))
-
-#+end_src
-
-#+RESULTS:
-: mh/dired-copy-sha256
-
-* Tramp
-
-Apparantly Tramp can be made fairly responsive again as noted in the [[https://www.gnu.org/software/tramp/#Frequently-Asked-Questions-1][FAQ]].
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (setq tramp-use-scp-direct-remote-copying t)
-  (setq remote-file-name-inhibit-locks t)
-#+end_src
-
-#+RESULTS:
-: t
-
-https://coredumped.dev/2025/06/18/making-tramp-go-brrrr./
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (setq tramp-copy-size-limit (* 1024 1024) ;; 1MB
-        tramp-verbose 2)
-  (connection-local-set-profile-variables
-   'remote-direct-async-process
-   '((tramp-direct-async-process . t)))
-
-  (connection-local-set-profiles
-   '(:application tramp :protocol "scp")
-   'remote-direct-async-process)
-
-  (setq magit-tramp-pipe-stty-settings 'pty)
-
-  (with-eval-after-load 'tramp
-    (with-eval-after-load 'compile
-      (remove-hook 'compilation-mode-hook #'tramp-compile-disable-ssh-controlmaster-options)))
-#+end_src
-
-* Editing
-
-** yaml-mode
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (use-package yaml-mode
-    :ensure t
-    :config
-    (add-to-list 'auto-mode-alist '("\\.yml\\'" .  yaml-mode))
-    (add-hook 'yaml-mode-hook
-              '(lambda ()
-                 (define-key yaml-mode-map "\C-m" 'newline-and-indent)))
-    )
-#+end_src
-
-#+RESULTS:
-: t
-** Company Mode
-
-After realizing that auto-complete is dead lets switch to company.
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (use-package company
-    :ensure t
-    :init
-    (global-company-mode))
-#+end_src
-
-
 ** Expand Region
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (use-package expand-region
     :ensure t
     :commands ( er/expand-region er/contract-region )
@@ -1072,7 +739,7 @@ After realizing that auto-complete is dead lets switch to company.
 
 ** vterm
 
-#+begin_src emacs-lisp :tangle "init.el"
+#+begin_src emacs-lisp
   (use-package vterm
     :ensure t
     :init
@@ -1096,7 +763,7 @@ unhandy. There are two things that come to mind really quick:
 
 Let's fix these things
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (add-hook 'eshell-mode-hook
             (lambda ()
               (setq show-trailing-whitespace nil)))
@@ -1104,108 +771,93 @@ Let's fix these things
   (setq eshell-cmpl-compare-entry-function (quote string-lessp))
 #+END_SRC
 
-** bb-mode
-
-Yocto Yocto Yocto
-
-https://github.com/mferland/bb-mode
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (add-to-list 'load-path "~/git/bb-mode")
-
-  (require 'bb-mode)
-  (setq auto-mode-alist (cons '("\\.bb$" . bb-mode) auto-mode-alist))
-  (setq auto-mode-alist (cons '("\\.inc$" . bb-mode) auto-mode-alist))
-  (setq auto-mode-alist (cons '("\\.bbappend$" . bb-mode) auto-mode-alist))
-  (setq auto-mode-alist (cons '("\\.bbclass$" . bb-mode) auto-mode-alist))
-  (setq auto-mode-alist (cons '("\\.conf$" . bb-mode) auto-mode-alist))
+** Module provisioning
+#+begin_src emacs-lisp
+  (provide 'mh-editing)
 #+end_src
 
-#+RESULTS:
-: ((\.conf$ . bb-mode) (\.bbclass$ . bb-mode) (\.bbappend$ . bb-mode) (\.inc$ . bb-mode) (\.bb$ . bb-mode) (\.odc\' . archive-mode) (\.odf\' . archive-mode) (\.odi\' . archive-mode) (\.otp\' . archive-mode) (\.odp\' . archive-mode) (\.otg\' . archive-mode) (\.odg\' . archive-mode) (\.ots\' . archive-mode) (\.ods\' . archive-mode) (\.odm\' . archive-mode) (\.ott\' . archive-mode) (\.odt\' . archive-mode) (^yang\.settings$ . jsonc-mode) (\.json$ . js-mode) (\.php$ . my-setup-php) (.*mutt.* . message-mode) (\.yml\' . yaml-mode) (\.proto\' . protobuf-mode) (\.po\'\|\.po\. . po-mode) (\.eselect\' . eselect-mode) (/make\.\(conf\|defaults\)\' . conf-unix-mode) (/\(package\.\(mask\|unmask\|use\|env\|license\|properties\|accept_\(keywords\|restrict\)\)\|\(package\.\)?use.\(stable\.\)?\(force\|mask\)\)\' . conf-space-mode) (/glep.*\.rst\' . glep-mode) (/[0-9]\{4\}-[01][0-9]-[0-3][0-9]-.+\.[a-z]\{2\}\.txt\' . gentoo-newsitem-mode) (/devmanual.*\.xml\' . devbook-mode) (\.eclass\' . ebuild-eclass-mode) (\.ebuild\' . ebuild-mode) (\.at\' . autotest-mode) (\.ac\'\|configure\.in\' . autoconf-mode) (\.dtsi?\' . dts-mode) (/git-rebase-todo\' . git-rebase-mode) (\.\(?:md\|markdown\|mkd\|mdown\|mkdn\|mdwn\)\' . markdown-mode) (\.\(e?ya?\|ra\)ml\' . yaml-mode) (\.gpg\(~\|\.~[0-9]+~\)?\' nil epa-file) (\.elc\' . elisp-byte-code-mode) (\.zst\' nil jka-compr) (\.dz\' nil jka-compr) (\.xz\' nil jka-compr) (\.lzma\' nil jka-compr) (\.lz\' nil jka-compr) (\.g?z\' nil jka-compr) (\.bz2\' nil jka-compr) (\.Z\' nil jka-compr) (\.vr[hi]?\' . vera-mode) (\(?:\.\(?:rbw?\|ru\|rake\|thor\|jbuilder\|rabl\|gemspec\|podspec\)\|/\(?:Gem\|Rake\|Cap\|Thor\|Puppet\|Berks\|Brew\|Vagrant\|Guard\|Pod\)file\)\' . ruby-mode) (\.re?st\' . rst-mode) (\.py[iw]?\' . python-mode) (\.m\' . octave-maybe-mode) (\.less\' . less-css-mode) (\.scss\' . scss-mode) (\.cs\' . csharp-mode) (\.awk\' . awk-mode) (\.\(u?lpc\|pike\|pmod\(\.in\)?\)\' . pike-mode) (\.idl\' . idl-mode) (\.java\' . java-mode) (\.m\' . objc-mode) (\.ii\' . c++-mode) (\.i\' . c-mode) (\.lex\' . c-mode) (\.y\(acc\)?\' . c-mode) (\.h\' . c-or-c++-mode) (\.c\' . c-mode) (\.\(CC?\|HH?\)\' . c++-mode) (\.[ch]\(pp\|xx\|\+\+\)\' . c++-mode) (\.\(cc\|hh\)\' . c++-mode) (\.\(bat\|cmd\)\' . bat-mode) (\.[sx]?html?\(\.[a-zA-Z_]+\)?\' . mhtml-mode) (\.svgz?\' . image-mode) (\.svgz?\' . xml-mode) (\.x[bp]m\' . image-mode) (\.x[bp]m\' . c-mode) (\.p[bpgn]m\' . image-mode) (\.tiff?\' . image-mode) (\.gif\' . image-mode) (\.png\' . image-mode) (\.jpe?g\' . image-mode) (\.webp\' . image-mode) (\.te?xt\' . text-mode) (\.[tT]e[xX]\' . tex-mode) (\.ins\' . tex-mode) (\.ltx\' . latex-mode) (\.dtx\' . doctex-mode) (\.org\' . org-mode) (\.dir-locals\(?:-2\)?\.el\' . lisp-data-mode) (\.eld\' . lisp-data-mode) (eww-bookmarks\' . lisp-data-mode) (tramp\' . lisp-data-mode) (/archive-contents\' . lisp-data-mode) (places\' . lisp-data-mode) (\.emacs-places\' . lisp-data-mode) (\.el\' . emacs-lisp-mode) (Project\.ede\' . emacs-lisp-mode) (\.\(scm\|sls\|sld\|stk\|ss\|sch\)\' . scheme-mode) (\.l\' . lisp-mode) (\.li?sp\' . lisp-mode) (\.[fF]\' . fortran-mode) (\.for\' . fortran-mode) (\.p\' . pascal-mode) (\.pas\' . pascal-mode) (\.\(dpr\|DPR\)\' . delphi-mode) (\.\([pP]\([Llm]\|erl\|od\)\|al\)\' . perl-mode) (Imakefile\' . makefile-imake-mode) (Makeppfile\(?:\.mk\)?\' . makefile-makepp-mode) (\.makepp\' . makefile-makepp-mode) (\.mk\' . makefile-gmake-mode) (\.make\' . makefile-gmake-mode) ([Mm]akefile\' . makefile-gmake-mode) (\.am\' . makefile-automake-mode) (\.texinfo\' . texinfo-mode) (\.te?xi\' . texinfo-mode) (\.[sS]\' . asm-mode) (\.asm\' . asm-mode) (\.css\' . css-mode) (\.mixal\' . mixal-mode) (\.gcov\' . compilation-mode) (/\.[a-z0-9-]*gdbinit . gdb-script-mode) (-gdb\.gdb . gdb-script-mode) ([cC]hange\.?[lL]og?\' . change-log-mode) ([cC]hange[lL]og[-.][0-9]+\' . change-log-mode) (\$CHANGE_LOG\$\.TXT . change-log-mode) (\.scm\.[0-9]*\' . scheme-mode) (\.[ckz]?sh\'\|\.shar\'\|/\.z?profile\' . sh-mode) (\.bash\' . sh-mode) (/PKGBUILD\' . sh-mode) (\(/\|\`\)\.\(bash_\(profile\|history\|log\(in\|out\)\)\|z?log\(in\|out\)\)\' . sh-mode) (\(/\|\`\)\.\(shrc\|zshrc\|m?kshrc\|bashrc\|t?cshrc\|esrc\)\' . sh-mode) (\(/\|\`\)\.\([kz]shenv\|xinitrc\|startxrc\|xsession\)\' . sh-mode) (\.m?spec\' . sh-mode) (\.m[mes]\' . nroff-mode) (\.man\' . nroff-mode) (\.sty\' . latex-mode) (\.cl[so]\' . latex-mode) (\.bbl\' . latex-mode) (\.bib\' . bibtex-mode) (\.bst\' . bibtex-style-mode) (\.sql\' . sql-mode) (\(acinclude\|aclocal\|acsite\)\.m4\' . autoconf-mode) (\.m[4c]\' . m4-mode) (\.mf\' . metafont-mode) (\.mp\' . metapost-mode) (\.vhdl?\' . vhdl-mode) (\.article\' . text-mode) (\.letter\' . text-mode) (\.i?tcl\' . tcl-mode) (\.exp\' . tcl-mode) (\.itk\' . tcl-mode) (\.icn\' . icon-mode) (\.sim\' . simula-mode) (\.mss\' . scribe-mode) (\.f9[05]\' . f90-mode) (\.f0[38]\' . f90-mode) (\.indent\.pro\' . fundamental-mode) (\.\(pro\|PRO\)\' . idlwave-mode) (\.srt\' . srecode-template-mode) (\.prolog\' . prolog-mode) (\.tar\' . tar-mode) (\.\(arc\|zip\|lzh\|lha\|zoo\|[jew]ar\|xpi\|rar\|cbr\|7z\|squashfs\|ARC\|ZIP\|LZH\|LHA\|ZOO\|[JEW]AR\|XPI\|RAR\|CBR\|7Z\|SQUASHFS\)\' . archive-mode) (\.oxt\' . archive-mode) (\.\(deb\|[oi]pk\)\' . archive-mode) (\`/tmp/Re . text-mode) (/Message[0-9]*\' . text-mode) (\`/tmp/fol/ . text-mode) (\.oak\' . scheme-mode) (\.sgml?\' . sgml-mode) (\.x[ms]l\' . xml-mode) (\.dbk\' . xml-mode) (\.dtd\' . sgml-mode) (\.ds\(ss\)?l\' . dsssl-mode) (\.js[mx]?\' . javascript-mode) (\.har\' . javascript-mode) (\.json\' . js-json-mode) (\.[ds]?va?h?\' . verilog-mode) (\.by\' . bovine-grammar-mode) (\.wy\' . wisent-grammar-mode) (\.erts\' . erts-mode) ([:/\]\..*\(emacs\|gnus\|viper\)\' . emacs-lisp-mode) (\`\..*emacs\' . emacs-lisp-mode) ([:/]_emacs\' . emacs-lisp-mode) (/crontab\.X*[0-9]+\' . shell-script-mode) (\.ml\' . lisp-mode) (\.ld[si]?\' . ld-script-mode) (ld\.?script\' . ld-script-mode) (\.xs\' . c-mode) (\.x[abdsru]?[cnw]?\' . ld-script-mode) (\.zone\' . dns-mode) (\.soa\' . dns-mode) (\.asd\' . lisp-mode) (\.\(asn\|mib\|smi\)\' . snmp-mode) (\.\(as\|mi\|sm\)2\' . snmpv2-mode) (\.\(diffs?\|patch\|rej\)\' . diff-mode) (\.\(dif\|pat\)\' . diff-mode) (\.[eE]?[pP][sS]\' . ps-mode) (\.\(?:PDF\|EPUB\|CBZ\|FB2\|O?XPS\|DVI\|OD[FGPST]\|DOCX\|XLSX?\|PPTX?\|pdf\|epub\|cbz\|fb2\|o?xps\|djvu\|dvi\|od[fgpst]\|docx\|xlsx?\|pptx?\)\' . doc-view-mode-maybe) (configure\.\(ac\|in\)\' . autoconf-mode) (\.s\(v\|iv\|ieve\)\' . sieve-mode) (BROWSE\' . ebrowse-tree-mode) (\.ebrowse\' . ebrowse-tree-mode) (#\*mail\* . mail-mode) (\.g\' . antlr-mode) (\.mod\' . m2-mode) (\.ses\' . ses-mode) (\.docbook\' . sgml-mode) (\.com\' . dcl-mode) (/config\.\(?:bat\|log\)\' . fundamental-mode) (/\.\(authinfo\|netrc\)\' . authinfo-mode) (\.\(?:[iI][nN][iI]\|[lL][sS][tT]\|[rR][eE][gG]\|[sS][yY][sS]\)\' . conf-mode) (\.la\' . conf-unix-mode) (\.ppd\' . conf-ppd-mode) (java.+\.conf\' . conf-javaprop-mode) (\.properties\(?:\.[a-zA-Z0-9._-]+\)?\' . conf-javaprop-mode) (\.toml\' . conf-toml-mode) (\.desktop\' . conf-desktop-mode) (/\.redshift\.conf\' . conf-windows-mode) (\`/etc/\(?:DIR_COLORS\|ethers\|.?fstab\|.*hosts\|lesskey\|login\.?de\(?:fs\|vperm\)\|magic\|mtab\|pam\.d/.*\|permissions\(?:\.d/.+\)?\|protocols\|rpc\|services\)\' . conf-space-mode) (\`/etc/\(?:acpid?/.+\|aliases\(?:\.d/.+\)?\|default/.+\|group-?\|hosts\..+\|inittab\|ksysguarddrc\|opera6rc\|passwd-?\|shadow-?\|sysconfig/.+\)\' . conf-mode) ([cC]hange[lL]og[-.][-0-9a-z]+\' . change-log-mode) (/\.?\(?:gitconfig\|gnokiirc\|hgrc\|kde.*rc\|mime\.types\|wgetrc\)\' . conf-mode) (/\.mailmap\' . conf-unix-mode) (/\.\(?:asound\|enigma\|fetchmail\|gltron\|gtk\|hxplayer\|mairix\|mbsync\|msmtp\|net\|neverball\|nvidia-settings-\|offlineimap\|qt/.+\|realplayer\|reportbug\|rtorrent\.\|screen\|scummvm\|sversion\|sylpheed/.+\|xmp\)rc\' . conf-mode) (/\.\(?:gdbtkinit\|grip\|mpdconf\|notmuch-config\|orbital/.+txt\|rhosts\|tuxracer/options\)\' . conf-mode) (/\.?X\(?:default\|resource\|re\)s\> . conf-xdefaults-mode) (/X11.+app-defaults/\|\.ad\' . conf-xdefaults-mode) (/X11.+locale/.+/Compose\' . conf-colon-mode) (/X11.+locale/compose\.dir\' . conf-javaprop-mode) (\.~?[0-9]+\.[0-9][-.0-9]*~?\' nil t) (\.\(?:orig\|in\|[bB][aA][kK]\)\' nil t) ([/.]c\(?:on\)?f\(?:i?g\)?\(?:\.[a-zA-Z0-9._-]+\)?\' . conf-mode-maybe) (\.[1-9]\' . nroff-mode) (\.art\' . image-mode) (\.avs\' . image-mode) (\.bmp\' . image-mode) (\.cmyk\' . image-mode) (\.cmyka\' . image-mode) (\.crw\' . image-mode) (\.dcr\' . image-mode) (\.dcx\' . image-mode) (\.dng\' . image-mode) (\.dpx\' . image-mode) (\.fax\' . image-mode) (\.heic\' . image-mode) (\.hrz\' . image-mode) (\.icb\' . image-mode) (\.icc\' . image-mode) (\.icm\' . image-mode) (\.ico\' . image-mode) (\.icon\' . image-mode) (\.jbg\' . image-mode) (\.jbig\' . image-mode) (\.jng\' . image-mode) (\.jnx\' . image-mode) (\.miff\' . image-mode) (\.mng\' . image-mode) (\.mvg\' . image-mode) (\.otb\' . image-mode) (\.p7\' . image-mode) (\.pcx\' . image-mode) (\.pdb\' . image-mode) (\.pfa\' . image-mode) (\.pfb\' . image-mode) (\.picon\' . image-mode) (\.pict\' . image-mode) (\.rgb\' . image-mode) (\.rgba\' . image-mode) (\.tga\' . image-mode) (\.wbmp\' . image-mode) (\.webp\' . image-mode) (\.wmf\' . image-mode) (\.wpg\' . image-mode) (\.xcf\' . image-mode) (\.xmp\' . image-mode) (\.xwd\' . image-mode) (\.yuv\' . image-mode) (\.tgz\' . tar-mode) (\.tbz2?\' . tar-mode) (\.txz\' . tar-mode) (\.tzst\' . tar-mode))
+* Projects
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-projects.el
+:END:
 
-When editing bitbake recipes it is very often the case that a variable contains many elements. Best practice is to fill
-such a variable line by line to make revision control easier. The following function transforms a string into multiple
-lines.
+This section handles the organization of different projects in the system as well as how larger projects are managed in
+the first place.
 
-#+begin_src emacs-lisp :tangle "init.el"
-  (defun mh-string->one-line-components (s &optional indent)
-    "Transform S into lines like:
-    \" \\
-      foo \\
-      bar-baz \\
-      meh \\
-    \"
+** Dired
 
-    Splits on whitespace. INDENT (default 4) controls spaces before each component."
+Handling dired buffers is kind of cumbersome for me, especially
+because opening a folder means more buffers for every folder I
+enter. This is not bad per se, but not really what I would
+like. Following the great emacs news by Sacha Chua, I found [[http://xenodium.com/#drill-down-emacs-dired-with-dired-subtree][this]] on
+reddit:
+
+#+BEGIN_SRC emacs-lisp
+  (use-package dired-subtree
+    :ensure t
+    :after dired
+    :config
+    (setq dired-subtree-use-backgrounds nil)
+    (bind-key "<tab>" #'dired-subtree-toggle dired-mode-map)
+    (bind-key "<backtab>" #'dired-subtree-cycle dired-mode-map))
+#+END_SRC
+
+It is fairly often required to calculate the hash of a file to make sure it is the right one and get that hash into the
+clipboard. So we create a function that calculates that hash, prints it to the *Message* buffer and copies it to the kill
+ring.
+
+#+begin_src emacs-lisp
+  (defun mh/dired-copy-sha256 ()
+    "Compute sha256 of the file at point in Dired and copy it."
     (interactive)
-    (let* ((indent (or indent 4))
-           (parts (split-string s "[ \t\n\r]+" t))
-           (pad (make-string indent ?\s)))
-      (concat " \\\n"
-              (mapconcat (lambda (p) (format "%s%s \\" pad p)) parts "\n")
-              "\n")))
+    (let* ((file (dired-get-file-for-visit))
+           (hash (string-trim
+                  (shell-command-to-string
+                   (format "sha256sum %s | awk '{print $1}'"
+                           (shell-quote-argument file))))))
+      (kill-new hash)
+      (message "sha256: %s (copied)" hash)))
 
-  (defun mh-region->one-line-components (beg end &optional indent)
-    "Replace active region with one-line components.
-    With prefix arg (C-u), prompt for INDENT; otherwise default to 4.
-    If no region is active, do nothing."
-    (interactive
-     (if (use-region-p)
-         (list (region-beginning)
-               (region-end)
-               (when current-prefix-arg
-                 (read-number "Indent (default 4): " 4)))
-       (list nil nil nil)))
-    (when (and beg end)
-      (let* ((text (buffer-substring-no-properties beg end))
-             (out (mh-string->one-line-components text indent)))
-        (delete-region beg end)
-        (insert out))))
+  (with-eval-after-load 'dired
+    (define-key dired-mode-map (kbd "h") #'mh/dired-copy-sha256))
 
-  (with-eval-after-load 'bb-mode
-    (define-key bb-mode-map (kbd "C-c C-b") #'mh-region->one-line-components))
-  ;; Example:
-  ;; (mh-string->one-line-components "foo bar-baz meh")
 #+end_src
 
-#+RESULTS:
-: mh-region->one-line-components
+** Tramp
 
-** Auto Fill
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (add-hook 'org-mode-hook 'turn-on-auto-fill)
-  (add-hook 'c-mode-hook 'turn-on-auto-fill)
-  (add-hook 'TeX-mode-hook 'turn-on-auto-fill)
-#+END_SRC
+Apparantly Tramp can be made fairly responsive again as noted in the [[https://www.gnu.org/software/tramp/#Frequently-Asked-Questions-1][FAQ]].
 
-/data/github/emacs-org/ #+RESULTS:
-| turn-on-auto-fill |
+#+begin_src emacs-lisp
+  (setq tramp-use-scp-direct-remote-copying t)
+  (setq remote-file-name-inhibit-locks t)
+#+end_src
 
-But, also allow unfilling
+https://coredumped.dev/2025/06/18/making-tramp-go-brrrr./
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  ;;; It is the opposite of fill-paragraph    
-  (defun unfill-paragraph ()
-    "Takes a multi-line paragraph and makes it into a single line of text."
-    (interactive)
-    (let ((fill-column (point-max)))
-      (fill-paragraph nil)))
+#+begin_src emacs-lisp
+  (setq tramp-copy-size-limit (* 1024 1024) ;; 1MB
+        tramp-verbose 2)
+  (connection-local-set-profile-variables
+   'remote-direct-async-process
+   '((tramp-direct-async-process . t)))
 
-  ;; Handy key definition
-  (define-key global-map "\M-Q" 'unfill-paragraph)
-#+END_SRC
+  (connection-local-set-profiles
+   '(:application tramp :protocol "scp")
+   'remote-direct-async-process)
 
-#+RESULTS:
-: unfill-paragraph
+  (setq magit-tramp-pipe-stty-settings 'pty)
 
-* Version Control
-** Git
+  (with-eval-after-load 'tramp
+    (with-eval-after-load 'compile
+      (remove-hook 'compilation-mode-hook #'tramp-compile-disable-ssh-controlmaster-options)))
+#+end_src
 
-Magit seems to be the one and only package when dealing with git
-repositories. We will see, if there is something else needed ever.
+** magit
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+Magit it be the one and only package when dealing with git
+repositories.
+
+#+BEGIN_SRC emacs-lisp
   (use-package magit
     :ensure t
     :init
@@ -1213,16 +865,12 @@ repositories. We will see, if there is something else needed ever.
     (setq magit-last-seen-setup-instructions "1.4.0"))
 #+END_SRC
 
-#+RESULTS:
-
-** Symbolic Links
-
 The default behavior of emacs is to ask whether to follow symbolic
 links or not. If not following the link, the `file` is opened, but
 there can't be interaction with the version control (magit) and thus I
 like the default behavior to be follow the links.
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (setq vc-follow-symlinks t)
 #+END_SRC
 
@@ -1231,7 +879,7 @@ like the default behavior to be follow the links.
 As switching between projects becomes more and more cumbersome, I
 decided to finally head over to projectile and give it a try.
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (use-package projectile
     :ensure t
     :bind (
@@ -1242,381 +890,38 @@ decided to finally head over to projectile and give it a try.
            )
 
     :config
-    (projectile-global-mode)
-    (setq projectile-enable-caching t
-          projectile-switch-project-action 'projectile-dired
-          )
-
-    )
-
+    (setq
+     projectile-enable-caching t
+     projectile-switch-project-action 'projectile-dired
+     ))
 #+END_SRC
 
-#+begin_src emacs-lisp :tangle "init.el"
+I do need ripgrep for this projectile configuration.
+
+#+begin_src emacs-lisp
   (use-package ripgrep
     :ensure t)
 #+end_src
 
-#+RESULTS:
-
-* Latex
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (setq org-latex-listings 'minted
-        org-latex-packages-alist '(("" "minted"))
-        org-latex-pdf-process
-        '("pdflatex -shell-escape -interaction nonstopmode -output-directory %o %f"
-          "pdflatex -shell-escape -interaction nonstopmode -output-directory %o %f"))
-#+END_SRC
-
-#+RESULTS:
-| pdflatex -shell-escape -interaction nonstopmode -output-directory %o %f | pdflatex -shell-escape -interaction nonstopmode -output-directory %o %f |
-
-* Communication
-** IRC
-*** ERC
-
-Typical settings for work stuff.
-
+** Module Provisioning
 #+begin_src emacs-lisp
-  (use-package erc
-    :init
-    (setq erc-server-alist
-  	'(("Emlix GmbH IRC Server" emlix "irc.emlix.com" 6667)
-  	  ))
-    (setq erc-autojoin-timing 'ident)
-    (setq erc-nick "martin_daheeme")
-    (setq erc-user-full-name "Martin H")
-    (setq erc-track-shorten-start 8)
-    (setq erc-autojoin-channels-alist
-  	'(("irc.emlix.com" "#emlix")
-  	  ))
-    (setq erc-kill-buffer-on-part t)
-    (setq erc-auto-query 'bury)
-    :config
-    (add-hook 'erc-mode-hook
-              (lambda ()
-                (setq show-trailing-whitespace nil)))
-    (add-hook 'erc-list-mode-hook
-              (lambda ()
-                (setq show-trailing-whitespace nil)))
-    (add-to-list 'erc-modules 'notifications)
-    (add-to-list 'erc-modules 'spelling)
-    (add-to-list 'erc-modules 'log)
-    (erc-services-mode 1)
-    (erc-update-modules))
+  (provide 'mh-projects)
 #+end_src
-
-#+RESULTS:
-: t
-
-Message display optimizations. Align the column 20 characters to the
-right such that all texts are not left aligned and start wherever the
-name ends.
-
-#+begin_src emacs-lisp
-  (setq erc-fill-column 120
-        erc-fill-function 'erc-fill-static
-        erc-fill-static-center 20)
-#+end_src
-
-Change the prompt as having timestamps to the right is rather
-annoying.
-
-#+begin_src emacs-lisp
-  (setq erc-prompt (lambda () (concat "to " (buffer-name) " >")))
-  (setq erc-fill-prefix "       | ")
-  (setq erc-timestamp-format "[%H:%M] | ")
-#+end_src
-
-I miss the colors in IRC so lets use a package for that.
-
-#+begin_src emacs-lisp
-  (use-package erc-hl-nicks
-    :ensure t
-    :after erc)
-#+end_src
-
-#+RESULTS:
-
-Showing images appears to be nice as well
-
-#+begin_src emacs-lisp
-  (use-package erc-image
-    :ensure t
-    :after erc)
-#+end_src
-
-After the notifications work fine, I'd like to get notifications for
-specific channels, in this case especially for all channels related to
-my work IRC. [[https://jcubic.wordpress.com/2012/07/24/erc-notifications-on-channels-where-there-was-activity-after-some-inactivity/][Jakub Jankiewicz]] has a nice solution that I borrowed.
-
-#+begin_src emacs-lisp
-  (setq inactivity-buffer-alist '(("#emlix" (inactivity . 900))
-                                  ("#mhtest" (inactivity . 3))))
-
-  (defun async-exec-command (command &rest success)
-    (interactive)
-    (let* ((buffer-name (generate-new-buffer-name "**shell**"))
-           (buffer (get-buffer-create buffer-name))
-           (process (apply #'start-process
-                           (append (list buffer-name buffer)
-                                   (split-string command " ")))))
-      (lexical-let ((buffer buffer) (success (car success)) (command command))
-        (set-process-sentinel process
-                              (if success (lambda (process str)
-                                            (if (string= str "finished\n")
-                                                (save-excursion
-                                                  (set-buffer buffer)
-                                                  (let ((content (buffer-string)))
-                                                    (kill-buffer buffer)
-                                                    (funcall success content)))))
-                                (lambda (proces str)
-                                  (kill-buffer buffer)))))
-      (concat "execute: " command)))
-
-  (defun channel-activity (string &rest ignore)
-    "Notification when there is activity on a erc channel after inactivity"
-    (let* ((buffer (buffer-name))
-           (buffer-alist-pair (assoc buffer inactivity-buffer-alist))
-           (buffer-alist (cdr buffer-alist-pair))
-           (current-time (current-time)))
-      (if (not (null buffer-alist))
-          (let ((last-time-pair (assoc 'last-time buffer-alist))
-                (inactivity (cdr (assoc 'inactivity buffer-alist))))
-            (if (not (and (string-match "^\\*\\*\\*" string)
-                          (string-match "[freenode-info]" string)))
-                (progn
-                  (if (or (null last-time-pair)
-                          (> (float-time (time-subtract current-time
-                                                        (cdr last-time-pair)))
-                             inactivity))
-                      (async-exec-command "mpg123 -q /home/martin/sounds/beep.mp3"))
-                  (if (null last-time-pair)
-                      (setf (cdr buffer-alist-pair)
-                            (append buffer-alist
-                                    (list (cons 'last-time current-time))))
-                    (setf (cdr last-time-pair) current-time))))))))
-
-  (add-hook 'erc-insert-pre-hook 'channel-activity)
-#+end_src
-
-#+RESULTS:
-| channel-activity |
-
-** Mail
-
-At work I am using mutt for handling my emails, mostly because the
-accessibility to all the other buffers I have opened and in part also
-because I am using a en_US keyboard layout which can be kind of
-problematic in official german emails. I used mutt for quite some time
-now and I just found out, that I don't use the appropriate mode for my
-emails. Let's fix that.
-
-[[https://www.emacswiki.org/emacs/MuttInEmacs][Emacs Wiki]]
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (add-to-list 'auto-mode-alist '(".*mutt.*" . message-mode))
-  (setq mail-header-separator "")
-  (add-hook 'message-mode-hook
-  	  'turn-on-auto-fill
-  	  (function
-  	   (lambda ()
-  	     (progn
-  	       (local-unset-key "\C-c\C-c")
-  	       (define-key message-mode-map "\C-c\C-c" '(lambda ()
-  							  "save and exit quickly"
-  							  (interactive)
-  							  (save-buffer)))))))
-#+END_SRC
-
-#+RESULTS:
-| turn-on-auto-fill |
-
-Aaaand, it would be gread to use org tables in mails as well.
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (add-hook 'message-mode-hook 'turn-on-orgtbl)
-#+END_SRC
-
-*** notmuch and such
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (use-package notmuch
-    :ensure t
-    :config
-    (when (executable-find "notmuch")
-      (defun martin/notmuch-search-is-me()
-        (interactive)
-        (notmuch-search-by-tag "is-me"))
-      (define-key global-map "\C-cM" 'notmuch)
-      (define-key global-map "\C-cm" 'martin/notmuch-search-is-me)
-      (define-key global-map "\C-cn" 'notmuch-mua-new-mail)
-      (setq sendmail-program "/usr/bin/msmtp")
-      (setq message-sendmail-envelope-from 'header)
-      (setq mail-specify-envelope-from 'header)
-      (setq notmuch-show-all-multipart/alternative-parts nil)
-      (setq notmuch-fcc-dirs "martin.homuth@emlix.com/Sent +sent -unread")
-      (setq notmuch-crypto-process-mime t)
-      (add-hook 'message-setup-hook 'mml-secure-message-sign-pgpmime)
-
-      (defun mh--signing-key-id ()
-        "Return the OpenPGP key ID used for signing this message, if possible."
-        (or (car mml-secure-openpgp-signers)
-  	  (when mml-secure-openpgp-sign-with-sender
-              (message-fetch-field "from"))))
-
-      (defun mh--export-signing-public-key (&optional output-file)
-        "Export the current signing public key in ASCII armored format.
-  Return the output file name."
-        (let* ((key (mh--signing-key-id))
-  	     (store-location (make-temp-file "signing-keys" t))
-               (outfile (or output-file (concat store-location "/mh-signing-public-key.asc"))))
-  	(unless key
-  	  (error "No signing key configured"))
-  	(unless (eq 0 (call-process
-                         "gpg" nil nil nil
-                         "--armor" "--output" outfile "--export" key))
-  	  (error "Failed to export public key: %s" key))
-  	outfile))
-
-      (defun mh-attach-signing-public-key ()
-        "Export and attach the public key used for signing."
-        (interactive)
-        (let ((file (mh--export-signing-public-key)))
-  	(mml-attach-file file "application/pgp-keys" nil "attachment")))
-
-      (add-hook 'message-setup-hook 'mh-attach-signing-public-key)
-      ))
-#+END_SRC
-
-#+RESULTS:
-: t
-
-Initial cursor position in hello window
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (add-hook 'notmuch-hello-refresh-hook
-  	  (lambda ()
-              (if (and (eq (point) (point-min))
-                       (search-forward "Saved searches:" nil t))
-                  (progn
-  		  (forward-line)
-  		  (widget-forward 1))
-                (if (eq (widget-type (widget-at)) 'editable-field)
-  		  (beginning-of-line)))))
-#+END_SRC
-
-Faces
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (setq notmuch-search-line-faces '(("unread" :weight bold)
-                                    ("flagged" :foreground "red")))
-#+END_SRC
-
-* Learning
-
-
-* Startup
-
-Testing some scripts for startup
-
-#+BEGIN_SRC sh
-  #!/bin/bash
-
-  #set -x
-
-  CG=$HOME/git/CG_bitbucket
-  GH=$HOME/github
-
-  err () {
-  	notify-send "$1"
-  	exit 1
-  }
-
-  REPOSITORIES="\
-                   $CG/eudyptula \
-                   $CG/org \
-                   $CG/misc \
-                   $CG/opencv-testbed \
-                   $GH/emacs-org \
-                   $GH/algorithms \
-                   $GH/psp \
-                   $GH/psp4android \
-                   $GH/thelinuxprogramminginterface \
-  "
-
-  for repo in $REPOSITORIES; do
-  	if [ ! -d $repo ]; then
-  		err "repo $(basename $repo) is not available"
-  	fi
-
-  	# execute everything in a subshell, may be useful later on
-  	(
-  		cd $repo
-
-  		status=$(git status -s)
-  		if [ "y$status" != "y" ]; then
-  			# can be unstaged or untracked
-  			if [ $(expr match "$status" '^??.*') -eq 0 ]; then  # if unstaged
-  				err "$(basename $repo) has unstaged changes"
-  			fi
-  		fi
-
-  		git status | grep -e behind >/dev/null
-  		ret=$?
-  		if [ $ret -eq 0 ]; then
-  			echo "Pulling changeds from $repo"
-  			{
-  				git pull
-  			} &>/dev/null
-  			if [ $? -eq 1 ]; then
-  				err "unable to pull repo $repo"
-  			fi
-  		fi
-
-  		git status | grep -e ahead >/dev/null
-  		ret=$?
-  		if [ $ret -eq 0 ]; then
-  			echo "Pushing changes to $repo"
-  			{
-  				git push
-  			} &>/dev/null
-  			if [ $? -eq 1 ]; then
-  				err "unable to push repo $repo"
-  			fi
-  		fi
-  	)
-  done
-#+END_SRC
-
-#+RESULTS:
-
-* Ledger
-
-I use ledger to collect any accounting data.
-
-#+BEGIN_SRC emacs-lisp
-  (use-package ledger-mode
-    :ensure t)
-
-  (setenv "PATH" (concat (concat "/home/" user-login-name "/bin:")
-  		       (getenv "PATH")))
-  (push (concat "/home/" user-login-name "/bin") exec-path)
-#+END_SRC
-
-(getenv "PATH")
-#+RESULTS:
 
 * Org
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-org.el
+:END:
 
-** Org-Mode
-*** General
+This section covers the general org-mode configuration.
+
+** General
 
 As the most awesome people do, I too use org-mode! :)
 
 Thanks to Isa Mert Gurbuz (https://isamert.net/)
 
-#+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
+#+BEGIN_SRC emacs-lisp
   (use-package org
     :ensure t
     :init
@@ -1682,37 +987,29 @@ Thanks to Isa Mert Gurbuz (https://isamert.net/)
                            ("[-]" . "❍" )))
 #+END_SRC
 
-#+RESULTS:
-| #[nil ((mapc (lambda (pair) (push pair prettify-symbols-alist)) '(([ ] . ☐) ([X] . ☑) ([-] . ❍))) (prettify-symbols-mode)) nil] | er/add-org-mode-expansions | #[0 \301\211\207 [imenu-create-index-function org-imenu-get-tree] 2] | turn-on-auto-fill | #[nil ((mapc #'(lambda (pair) (setq prettify-symbols-alist (cons pair prettify-symbols-alist))) '(([ ] . ☐) ([X] . ☑) ([-] . ❍))) (prettify-symbols-mode)) nil] | org-fancy-priorities-mode | org-bullets-mode | #[0 \300\301\302\303\304$\207 [add-hook change-major-mode-hook org-fold-show-all append local] 5] | #[0 \300\301\302\303\304$\207 [add-hook change-major-mode-hook org-babel-show-result-all append local] 5] | org-babel-result-hide-spec | org-babel-hide-all-hashes |
-
 Using actual circular bullets for bullet lists
 
-#+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
+#+BEGIN_SRC emacs-lisp
   (font-lock-add-keywords 'org-mode
                           '(("^ +\\([-*]\\) "
                              (0 (prog1 () (compose-region (match-beginning 1) (match-end 1) "•"))))))
 #+END_SRC
 
-#+RESULTS:
-
-*** Taking Notes
+** Taking Notes
 
 Setting the directories for the notes to be placed in - this will be
 synced soonish.
 
-#+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
+#+BEGIN_SRC emacs-lisp
   (setq org-directory (expand-file-name "~/git/org-files"))
   (setq org-default-notes-file (expand-file-name "~/git/org-files/personal.org"))
 #+END_SRC
 
-#+RESULTS:
-: ~/git/org/personal.org
-
-**** Templates
+** Templates
 
 Let's use =org-capture= to quickly add the things that come to mind all the time :)
 
-#+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
+#+BEGIN_SRC emacs-lisp
   (defvar martin/org-project-template "* %^{Project Description} %^g
   :PROPERTIES:
   :Effort: %^{effort|1:00|0:05|0:10|0:15|0:30|0:45|2:00|4:00|8:00}
@@ -1824,15 +1121,12 @@ Let's use =org-capture= to quickly add the things that come to mind all the time
   	))
 #+END_SRC
 
-#+RESULTS:
-| t | Tasks | entry | (file+headline ~/git/org-files/personal.org INBOX) | * TODO %^{Task} %^G |
-
-**** Refiling
+** Refiling
 
 =org-refile= lets you organize notes by typing in the headline to file
 them under.
 
-#+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
+#+BEGIN_SRC emacs-lisp
   (setq org-reverse-note-order t)
   (setq org-refile-use-outline-path nil)
   (setq org-refile-allow-creating-parent-nodes 'confirm)
@@ -1840,14 +1134,9 @@ them under.
   (setq org-refile-targets '((org-agenda-files . (:maxlevel . 6))))
 #+END_SRC
 
-#+RESULTS:
+** Managing Tasks
 
-
-*** Managing Tasks
-
-**** Track TODO state
-
-#+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
+#+BEGIN_SRC emacs-lisp
   (setq org-todo-keywords
         '((sequence
            "TODO(t)"    ; new
@@ -1868,18 +1157,9 @@ them under.
           ("SOMEDAY" . (:foregound "gray" :weight bold))))
 #+END_SRC
 
-#+RESULTS:
-| TODO    | :foreground | green | :weight | bold |
-| DONE    | :foreground | cyan  | :weight | bold |
-| REVIEW  | :foreground | blue  | :weight | bold |
-| WAITING | :foreground | red   | :weight | bold |
-| SOMEDAY | :foregound  | gray  | :weight | bold |
-
-**** Tag Tasks with GTD-ish contexts
-
 This defines the key commands for those, too.
 
-#+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
+#+BEGIN_SRC emacs-lisp
   (setq org-tag-alist '(("call" . ?c)
                         ("@computer" . ?l)
                         ("@home" . ?h)
@@ -1897,13 +1177,9 @@ This defines the key commands for those, too.
                         ("business" . ?B)))
 #+END_SRC
 
-#+RESULTS:
+** Org Agenda
 
-*** Org Agenda
-
-**** Basic Configuration
-
-#+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
+#+BEGIN_SRC emacs-lisp
   (setq my-org-agenda-files-list (append
                                   (file-expand-wildcards "~/git/org-files/*.org")
   				(file-expand-wildcards "~/git/org-files/*/*.org")
@@ -1915,7 +1191,8 @@ This defines the key commands for those, too.
 #+END_SRC
 
 This is some configuration of Sacha's
-#+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
+
+#+BEGIN_SRC emacs-lisp
   (setq org-agenda-span 'week)
   (setq org-agenda-sticky nil)
   (setq org-agenda-show-log t)
@@ -1925,29 +1202,98 @@ This is some configuration of Sacha's
   (setq org-columns-default-format "%50ITEM %12SCHEDULED %TODO %3PRIORITY %Effort{:} %TAGS")
 #+END_SRC
 
-#+RESULTS:
-: %50ITEM %12SCHEDULED %TODO %3PRIORITY %Effort{:} %TAGS
-
-*** Literate Programming
+** Literate Programming
 
 For syntax highlighting of org src blocks and disabling the
 confirmation of executing those blocks the following variables are set
 
-#+BEGIN_SRC emacs-lisp :tangle "mh-modules/mh-org.el"
+#+BEGIN_SRC emacs-lisp
   (setq org-confirm-babel-evaluate nil
         org-src-fontify-natively t
         org-src-tab-acts-natively t)
 #+END_SRC
 
-#+RESULTS:
-: t
+** Module provisioning
+#+begin_src emacs-lisp
+  (provide 'mh-org)
+#+end_src
+
+* Org-Extensions
+
+This section contains different extensions configured as separate modules.
+
+** org-publish
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-org-publish.el
+:END:
+
+
+Thanks to [[https://diego.codes/post/blogging-with-org/][Diego Vicente]] for his post on blogging with emacs as a
+starting point. For the time being I'm going to go with his
+configuration until the blog is somewhat running.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package ox-publish
+    :init
+
+    (setq my-blog-header-file "~/blogtest/org/partials/header.html"
+          my-blog-footer-file "~/blogtest/org/partials/footer.html"
+          org-html-validation-link nil)
+
+    ;; Load partials on memory
+    (defun my-blog-header (arg)
+      (with-temp-buffer
+        (insert-file-contents my-blog-header-file)
+        (buffer-string)))
+
+    (defun my-blog-footer (arg)
+      (with-temp-buffer
+        (insert-file-contents my-blog-footer-file)
+        (buffer-string)))
+
+    (defun filter-local-links (link backend info)
+      "Filter that converts all the /index.html links to /"
+      (if (org-export-derived-backend-p backend 'html)
+          (replace-regexp-in-string "/index.html" "/" link)))
+
+    (setq org-publish-project-alist
+          '(("blog-notes"
+             :base-directory "~/blogtest/org"
+             :base-extension "org"
+             :publishing-directory "~/blogtest/public"
+             :recursive t
+             :publishing-function org-html-publish-to-html
+             :headline-levels 4
+             :section-numbers nil
+             :html-head nil
+             :html-head-include-default-style nil
+             :html-head-include-scripts nil
+             :html-preamble my-blog-header
+             :html-postamble my-blog-footer)
+
+            ("blog-static"
+             :base-directory "~/blogtest/org/"
+             :base-extension "css\\|js\\|png\\|jpg\\|gif\\|pdf\\|mp3\\|ogg\\|swf\\|eot\\|svg\\|woff\\|woff2\\|ttf"
+             :publishing-directory "~/blogtest/public"
+             :recursive t
+             :publishing-function org-publish-attachment
+             )
+
+            ("blog" :components ("blog-notes" "blog-static")))))
+
+  (add-to-list 'org-export-filter-link-functions 'filter-local-links)
+#+END_SRC
+
+#+begin_src emacs-lisp
+  (provide 'mh-org-publish)
+#+end_src
 
 ** Org-GTD
 :PROPERTIES:
-:ID:       Org-GTD-2025-11-28-09-46-34
+:header-args:emacs-lisp+: :tangle build/modules/mh-org-gtd.el
 :END:
 
-#+begin_src emacs-lisp :tangle "mh-modules/mh-org.el"
+#+begin_src emacs-lisp
   (setq org-gtd-update-ack "2.1.0")
   (setq org-gtd-update-ack "4.0.0")
   (use-package org-gtd
@@ -1977,12 +1323,15 @@ confirmation of executing those blocks the following variables are set
     )
 #+end_src
 
-#+RESULTS:
-: org-gtd-project-cancel-from-agenda
-
+#+begin_src emacs-lisp
+  (provide 'mh-org-gtd)
+#+end_src
 ** Org-Roam
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-org-roam.el
+:END:
 
-#+begin_src emacs-lisp :tangle "mh-modules/mh-org.el"
+#+begin_src emacs-lisp
   (use-package org-roam
     :after org
     :ensure t
@@ -2005,40 +1354,117 @@ confirmation of executing those blocks the following variables are set
                  (window-height . fit-window-to-buffer))))
 #+end_src
 
-#+RESULTS:
-: org-roam-capture
-
-** Modules
-
-*** Provide =mh-org.el= module
-
-#+begin_src emacs-lisp :tangle "mh-modules/mh-org.el"
-  (provide 'mh-org)
+#+begin_src emacs-lisp
+  (provide 'mh-org-roam)
 #+end_src
-
-#+RESULTS:
-: mh-org
-
-*** Provide =mh-go.el= module
-
-#+begin_src emacs-lisp :tangle "mh-modules/mh-go.el"
-  (provide 'mh-go)
-#+end_src
-
 
 * Programming
+
+This section covers common settings and individual language modules.
+
 ** General
-*** =prog-mode.el=
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-prog.el
+:END:
 
-Some adjustments to prog-mode in general.
+*** yaml-mode
 
-#+begin_src emacs-lisp :tangle "init.el"
-  (use-package prog-mode
+#+begin_src emacs-lisp
+  (use-package yaml-mode
+    :ensure t
     :config
-    (define-key prog-mode-map (kbd "M-q") nil))
+    (add-to-list 'auto-mode-alist '("\\.yml\\'" .  yaml-mode))
+    (add-hook 'yaml-mode-hook
+              '(lambda ()
+                 (define-key yaml-mode-map "\C-m" 'newline-and-indent)))
+    )
 #+end_src
 
-** Language Server
+*** bb-mode
+
+Yocto Yocto Yocto
+
+https://github.com/mferland/bb-mode
+
+#+begin_src emacs-lisp
+  (add-to-list 'load-path "~/git/bb-mode")
+
+  (require 'bb-mode)
+  (setq auto-mode-alist (cons '("\\.bb$" . bb-mode) auto-mode-alist))
+  (setq auto-mode-alist (cons '("\\.inc$" . bb-mode) auto-mode-alist))
+  (setq auto-mode-alist (cons '("\\.bbappend$" . bb-mode) auto-mode-alist))
+  (setq auto-mode-alist (cons '("\\.bbclass$" . bb-mode) auto-mode-alist))
+  (setq auto-mode-alist (cons '("\\.conf$" . bb-mode) auto-mode-alist))
+#+end_src
+
+When editing bitbake recipes it is very often the case that a variable contains many elements. Best practice is to fill
+such a variable line by line to make revision control easier. The following function transforms a string into multiple
+lines.
+
+#+begin_src emacs-lisp
+  (defun mh-string->one-line-components (s &optional indent)
+    "Transform S into lines like:
+    \" \\
+      foo \\
+      bar-baz \\
+      meh \\
+    \"
+
+    Splits on whitespace. INDENT (default 4) controls spaces before each component."
+    (interactive)
+    (let* ((indent (or indent 4))
+           (parts (split-string s "[ \t\n\r]+" t))
+           (pad (make-string indent ?\s)))
+      (concat " \\\n"
+              (mapconcat (lambda (p) (format "%s%s \\" pad p)) parts "\n")
+              "\n")))
+
+  (defun mh-region->one-line-components (beg end &optional indent)
+    "Replace active region with one-line components.
+    With prefix arg (C-u), prompt for INDENT; otherwise default to 4.
+    If no region is active, do nothing."
+    (interactive
+     (if (use-region-p)
+         (list (region-beginning)
+               (region-end)
+               (when current-prefix-arg
+                 (read-number "Indent (default 4): " 4)))
+       (list nil nil nil)))
+    (when (and beg end)
+      (let* ((text (buffer-substring-no-properties beg end))
+             (out (mh-string->one-line-components text indent)))
+        (delete-region beg end)
+        (insert out))))
+
+  (with-eval-after-load 'bb-mode
+    (define-key bb-mode-map (kbd "C-c C-b") #'mh-region->one-line-components))
+  ;; Example:
+  ;; (mh-string->one-line-components "foo bar-baz meh")
+#+end_src
+
+*** cc-mode
+
+Some adjustments to the existing mode have to be performed.
+
+#+begin_src emacs-lisp
+  (use-package cc-mode
+    :config
+    (define-key c-mode-base-map (kbd "M-q") nil))
+#+end_src
+
+*** dts mode
+
+After some time digging through device tree files it is time to use an
+appropriate mode..
+
+#+BEGIN_SRC emacs-lisp
+  (use-package dts-mode
+    :ensure t)
+#+END_SRC
+
+*** Language Server
+
+**** ccls
 
 To enable language server support, apparently lsp-mode is the new
 standard for emacs integration. As I am mostly developing C/C++ stuff
@@ -2051,11 +1477,8 @@ Find the ccls executable first
 #+end_src
 
 #+RESULTS: find-ccls
-: /usr/bin/ccls
 
-#+RESULTS:
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (setq lsp-use-plists t)
   (use-package ccls
     :ensure t
@@ -2079,24 +1502,20 @@ Find the ccls executable first
     )
 #+END_SRC
 
-#+RESULTS:
+*** Module provisioning
+#+begin_src emacs-lisp
+  (provide 'mh-prog)
+#+end_src
 
 ** C
-
-*** cc-mode
-
-Some adjustments to the existing mode have to be performed.
-
-#+begin_src emacs-lisp :tangle "init.el"
-  (use-package cc-mode
-    :config
-    (define-key c-mode-base-map (kbd "M-q") nil))
-#+end_src
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-lang-c.el
+:END:
 
 *** Style adjustments
 Linux kernel coding style adjustments
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (defun c-lineup-arglist-tabs-only ()
     "Line up argument lists by tabs, not spaces"
     (let* ((anchor (c-langelem-pos c-syntactic-element))
@@ -2133,12 +1552,9 @@ Linux kernel coding style adjustments
                            c-lineup-arglist-tabs-only))))))
 #+END_SRC
 
-#+RESULTS:
-| (lambda nil (define-key c-mode-base-map (kbd C-c C-l) 'compile)) | (lambda nil (c-add-style linux-tabs-only '(linux (c-offsets-alist (arglist-cont-nonempty c-lineup-gcc-asm-reg c-lineup-arglist-tabs-only))))) | my/general-c-mode-configuration | my/add-semantic-to-autocomplete | ac-cc-mode-setup |
-
 Use flycheck for syntax checking
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (use-package flycheck
     :ensure flycheck-cstyle
     :config
@@ -2158,12 +1574,9 @@ Use flycheck for syntax checking
     (setq-default flycheck-disabled-checkers '(emacs-lisp-checkdoc)))
 #+END_SRC
 
-#+RESULTS:
-: t
-
 Highlight TODO/FIXME/etc
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (defun my-highlight-keywords-warning()
     ""
     (font-lock-add-keywords nil
@@ -2181,24 +1594,26 @@ Highlight TODO/FIXME/etc
   (add-hook 'c++-mode-hook 'my-highlight-keywords-info)
 #+END_SRC
 
-#+RESULTS:
-| my-highlight-keywords-info | my-highlight-keywords-warning | fix-enum-class | my-highlight-keywords | my/init-ac-c-headers |
-
 Add compile keybinding and adjust initial command
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (add-hook 'c-mode-common-hook
             (lambda () (define-key c-mode-base-map (kbd "C-c C-l") 'compile)))
-
-
-
 #+END_SRC
 
+*** Module provisioning
+#+begin_src emacs-lisp
+  (provide 'mh-lang-c)
+#+end_src
+
 ** Shell
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-lang-shell.el
+:END:
 
 Finally fixing the indentation of my shell mode.
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (defun martin-setup-sh-mode()
     "sh-mode and shell-mode customizations."
     (interactive)
@@ -2210,66 +1625,22 @@ Finally fixing the indentation of my shell mode.
   (add-hook 'shell-mode-hook 'martin-setup-sh-mode)
 #+END_SRC
 
-#+RESULTS:
-| martin-setup-sh-mode |
-
 Use shellcheck
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
+#+BEGIN_SRC emacs-lisp
   (add-hook 'sh-mode-hook 'flycheck-mode)
 #+END_SRC
 
-** C++
+#+begin_src emacs-lisp
+  (provide 'mh-lang-shell)
+#+end_src
 
-*** Indentation enum class
-
-This indentation is not working in the original c++-mode, thus a fix is needed:
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (defun inside-class-enum-p (pos)
-    "Checks if POS is within the braces of a C++ \"enum class\"."
-    (ignore-errors
-      (save-excursion
-        (goto-char pos)
-        (up-list -1)
-        (backward-sexp 1)
-        (looking-back "enum[ \t]+class[ \t]+[^}]+"))))
-
-  (defun align-enum-class (langelem)
-    (if (inside-class-enum-p (c-langelem-pos langelem))
-        (c-lineup-topmost-intro-cont langelem)))
-
-  (defun align-enum-class-closing-brace (langelem)
-    (if (inside-class-enum-p (c-langelem-pos langelem))
-        '-
-      '+))
-
-  (defun fix-enum-class ()
-    "Setup `c++-mode' to better handle \"class enum\"."
-    (add-to-list 'c-offsets-alist '(topmost-intro-cont . align-enum-class))
-    (add-to-list 'c-offsets-alist
-  	       '(statement-cont . align-enum-class-closing-brace)))
-
-  (add-hook 'c++-mode-hook 'fix-enum-class)
-#+END_SRC
-
-#+RESULTS:
-| fix-enum-class | my/init-ac-c-headers |
-
-** Linux
-*** dts mode
-
-After some time digging through device tree files it is time to use an
-appropriate mode..
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (use-package dts-mode
-    :ensure t)
-#+END_SRC
-
-#+RESULTS:
 ** Go
-#+begin_src emacs-lisp :tangle "mh-modules/mh-go.el"
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-lang-go.el
+:END:
+
+#+begin_src emacs-lisp
   (require 'project)
 
   (defun project-find-go-module (dir)
@@ -2299,79 +1670,257 @@ appropriate mode..
   	    nil t))
 #+end_src
 
-** WebDev
+#+begin_src emacs-lisp
+  (provide 'mh-lang-go)
+#+end_src
 
-For work I need some php/javascript combination support. Web-mode
-gives me what I need so far.
+* Tools
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-tools.el
+:END:
 
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (use-package web-mode
-    :ensure t
-    :config
-    (defun my-setup-php ()
-      ;; enable web mode
-      (web-mode)
+In this section specific tools that are deemed to be productive are configured.
 
-      ;; make these variables local
-      (make-local-variable 'web-mode-code-indent-offset)
-      (make-local-variable 'web-mode-markup-indent-offset)
-      (make-local-variable 'web-mode-css-indent-offset)
+** Simple Terminal (st) fixup
 
-      ;; set indentation, can set different indentation level for different code type
-      (setq web-mode-code-indent-offset 4)
-      (setq web-mode-css-indent-offset 2)
-      (setq web-mode-markup-indent-offset 2))
-    (add-to-list 'auto-mode-alist '("\\.php$" . my-setup-php))
+With st I experienced a rather large delay when opening files with
+emacsclient that initially showed some other buffer before switching
+to the desired file. The following hack should prevent this, for
+whatever reason.
+
+#+begin_src emacs-lisp
+  (if (not (assoc "xterm-256color" term-file-aliases))
+      (setq term-file-aliases (cons '("xterm-256color" . "rxvt")
+                                    term-file-aliases)))
+  (if (not (assoc "st" term-file-aliases))
+      (setq term-file-aliases (cons '("st" . "xterm-256color")
+                                    term-file-aliases)))
+
+#+end_src
+
+** Timeclock
+
+Tracking time in a different way than before. Lets use
+timeclock.el. Connecting `display-time-mode` to this functionality
+might not be the best way, but for now I think that fits only here
+well.
+
+#+begin_src emacs-lisp
+  (defun mh__current-calendar-week ()
+    "Return the current ISO 8601 calendar week number as an integer."
+    (let* ((time (current-time))
+           (decoded (decode-time time))
+           (day (nth 3 decoded))
+           (month (nth 4 decoded))
+           (year (nth 5 decoded)))
+      (car (calendar-iso-from-absolute
+            (calendar-absolute-from-gregorian (list month day year))))))
+
+  (defun mh__add-leading-zero(value)
+    "Adds a leading zero if the length of VALUE is 1"
+    (let ((ret value))
+      (when (length= ret 1)
+        (setq ret (concat "0" ret)))
+        ret)
     )
-#+END_SRC
 
-#+RESULTS:
-: t
+  (defun mh__update-timeclock-file-daily()
+      "Updates the variable `timeclock-file` once per day"
+      (setq timeclock-file (concat "~/nextcloud-work/timelog/cw" (mh__add-leading-zero (number-to-string (mh__current-calendar-week))) "_" (number-to-string (nth 5 (decode-time (current-time)))))))
 
-I started coding Javascript lately and thus an appropriate mode is
-needed. [[http://truongtx.me][Truong TX]] gave a nice example.
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (add-to-list 'auto-mode-alist '("\\.json$" . js-mode))
-
-  (use-package js2-mode
+  (use-package timeclock
     :ensure t
     :init
-    (add-hook 'js-mode-hook 'js2-minor-mode)
-    (setq js2-highlight-level 3))
+    (display-time-mode)
+    (timeclock-mode-line-display)
+    (mh__update-timeclock-file-daily)
+    (run-at-time "1 hour" 3600 #'mh__update-timeclock-file-daily)
+    :config
+    (define-key ctl-x-map "ti" 'timeclock-in)
+    (define-key ctl-x-map "to" 'timeclock-out)
+    (define-key ctl-x-map "tc" 'timeclock-change)
+    (define-key ctl-x-map "tr" 'timeclock-reread-log)
+    (define-key ctl-x-map "tu" 'timeclock-update-mode-line)
+    (define-key ctl-x-map "tw" 'timeclock-when-to-leave-string)
+    (define-key ctl-x-map "tR" 'timeclock-generate-report)
+    (add-hook 'kill-emacs-query-functions #'timeclock-query-out)
+    (setq display-time-load-average nil
+          timeclock-relative nil))
+#+end_src
 
-  (use-package ac-js2
-    :ensure t
-    :init
-    (add-hook 'js2-mode-hook 'ac-js2-mode))
+** Pomodoro Timer
 
+I am using the pomodoro technique for focus sessions and the org-mode
+built-in timer gives me all the things that I need. So first we are
+defining the required keybinds:
 
-  (use-package flymake-jslint
+#+begin_src emacs-lisp
+  (global-set-key (kbd "C-x p i") 'mh-pomodoro-start-focus)
+  (global-set-key (kbd "C-x p b") 'mh-pomodoro-start-break)
+  (global-set-key (kbd "C-x p o") 'mh-pomodoro-stop)
+  (global-set-key (kbd "C-x p r") 'mh-pomodoro-remaining-time)
+#+end_src
+
+Then we need the functions of course. Starting the focus period (as
+well as all other functions) are based on 'org-timer-set-timer with
+a predefined value for a pomodoro: 25 minutes. It should also notify
+me additionally about the timer being started, similarly as it
+notifies me about the finished timer:
+
+#+begin_src emacs-lisp
+  (require 'notifications)
+  (defun mh-pomodoro-start-focus()
+    """ Starts a focus period """
+    (interactive)
+    (let ((focus-period 25))
+      (notifications-notify
+       :title "Focus period started"
+       :on-action 'mh-pomodoro-start-focus
+       :timeout 1500
+       )
+
+      (org-timer-set-timer focus-period)))
+#+end_src
+
+A break is basically the same with only 5 minutes to go.
+
+#+begin_src emacs-lisp
+  (defun mh-pomodoro-start-break()
+    """ Starts a break period """
+    (interactive)
+    (let ((break-period 5))
+      (notifications-notify
+       :title "Break period started"
+       :on-action 'mh-pomodoro-start-focus
+       :timeout 1500
+       )
+      (org-timer-set-timer break-period)))
+#+end_src
+
+And finally to stop the timer, we use the appropriate function
+
+#+begin_src emacs-lisp
+  (defun mh-pomodoro-stop()
+    """ Stops the pomodoro timer """
+    (interactive)
+    (notifications-notify
+     :title "Pomodoro Timer stopped"
+     :on-action 'mh-pomodoro-start-focus
+     :timeout 1500
+     )
+    (org-timer-stop))
+#+end_src
+
+As having timer is nice and all, a little bit more feedback is
+required. I simply use some downloaded bell sound for that, which is
+stored in the nextcloud thus available on all machines.
+
+#+begin_src emacs-lisp
+  (setq org-clock-sound "~/nextcloud-private/Martin/bell.wav")
+#+end_src
+
+In between sessions it is also helpful to be able to obtain the
+inscurrent remaining time. This should be retrievable and also notified
+to the system.
+
+#+begin_src emacs-lisp
+  (defun mh-pomodoro-remaining-time()
+    """ Reports the remaining time """
+    (interactive)
+    (let ((remaining-time (org-timer-show-remaining-time)))
+      (notifications-notify
+       :title "Remaining time"
+       :body remaining-time
+       :timeout 1500
+       )))
+#+end_src
+
+** Module provisioning
+#+begin_src emacs-lisp
+  (provide 'mh-tools)
+#+end_src
+
+* Mail
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle build/modules/mh-mail.el
+:END:
+
+This section handles the mail module.
+
+** Notmuch
+
+#+BEGIN_SRC emacs-lisp
+  (use-package notmuch
     :ensure t
     :config
-    (add-to-list 'load-path (file-truename "~/git/lintnode"))
-    (setq lintnode-location (file-truename "~/git/lintnode"))
-    (setq lintnode-jslint-excludes (list 'nomen 'undef 'plusplus 'onevar 'white))
-      ;;; TODO: does not work currently, investigate
-  					; (add-hook 'js-mode-hook
-  					;	    (lambda()
-  					; (lintnode-hook))))
-    )
+    (when (executable-find "notmuch")
+      (defun martin/notmuch-search-is-me()
+        (interactive)
+        (notmuch-search-by-tag "is-me"))
+      (define-key global-map "\C-cM" 'notmuch)
+      (define-key global-map "\C-cm" 'martin/notmuch-search-is-me)
+      (define-key global-map "\C-cn" 'notmuch-mua-new-mail)
+      (setq sendmail-program "/usr/bin/msmtp")
+      (setq message-sendmail-envelope-from 'header)
+      (setq mail-specify-envelope-from 'header)
+      (setq notmuch-show-all-multipart/alternative-parts nil)
+      (setq notmuch-fcc-dirs "martin.homuth@emlix.com/Sent +sent -unread")
+      (setq notmuch-crypto-process-mime t)
+      (add-hook 'message-setup-hook 'mml-secure-message-sign-pgpmime)
+
+      (defun mh--signing-key-id ()
+        "Return the OpenPGP key ID used for signing this message, if possible."
+        (or (car mml-secure-openpgp-signers)
+  	  (when mml-secure-openpgp-sign-with-sender
+              (message-fetch-field "from"))))
+
+      (defun mh--export-signing-public-key (&optional output-file)
+        "Export the current signing public key in ASCII armored format.
+  Return the output file name."
+        (let* ((key (mh--signing-key-id))
+  	     (store-location (make-temp-file "signing-keys" t))
+               (outfile (or output-file (concat store-location "/mh-signing-public-key.asc"))))
+  	(unless key
+  	  (error "No signing key configured"))
+  	(unless (eq 0 (call-process
+                         "gpg" nil nil nil
+                         "--armor" "--output" outfile "--export" key))
+  	  (error "Failed to export public key: %s" key))
+  	outfile))
+
+      (defun mh-attach-signing-public-key ()
+        "Export and attach the public key used for signing."
+        (interactive)
+        (let ((file (mh--export-signing-public-key)))
+  	(mml-attach-file file "application/pgp-keys" nil "attachment")))
+
+      (add-hook 'message-setup-hook 'mh-attach-signing-public-key)
+      ))
 #+END_SRC
 
-#+RESULTS:
-: t
+Initial cursor position in hello window
 
-** Common Lisp
-
-I learned to love slime really quickly.
-
-#+BEGIN_SRC emacs-lisp :tangle "init.el"
-  (use-package slime
-    :ensure t)
-
-  (setq inferior-lisp-program "/usr/bin/clisp")
+#+BEGIN_SRC emacs-lisp
+  (add-hook 'notmuch-hello-refresh-hook
+  	  (lambda ()
+              (if (and (eq (point) (point-min))
+                       (search-forward "Saved searches:" nil t))
+                  (progn
+  		  (forward-line)
+  		  (widget-forward 1))
+                (if (eq (widget-type (widget-at)) 'editable-field)
+  		  (beginning-of-line)))))
 #+END_SRC
 
-* Org Settings
-#+STARTUP: indent content hidestars
+Faces
+
+#+BEGIN_SRC emacs-lisp
+  (setq notmuch-search-line-faces '(("unread" :weight bold)
+                                    ("flagged" :foreground "red")))
+#+END_SRC
+
+** Module provisioning
+#+begin_src emacs-lisp
+  (provide 'mh-mail)
+#+end_src
+
