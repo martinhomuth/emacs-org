@@ -20,6 +20,9 @@ as follows
 :header-args:emacs-lisp+: :tangle build/init.el
 :END:
 
+The generated Lisp files explicitly retain dynamic binding (lexical-binding: nil).
+A migration to lexical binding can be reviewed separately from this restructuring.
+
 This section covers all the tangling instructions for the literate configuration nature of this file. It contains tangle
 instructions, installation instructions around emacs itself and additional checks.
 
@@ -33,6 +36,10 @@ the =init.el=.
 
 Also I want to make sure that this file is always tangled as soon as
 it is saved.
+
+#+begin_src emacs-lisp :tangle "build/init.el" :comments no :padline no
+;;; init.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
 
 #+begin_src emacs-lisp
   (defun mh--enable-tangle-on-save()
@@ -64,6 +71,10 @@ here.
 
 Just to make sure specific things are loaded as soon as possible
 
+#+begin_src emacs-lisp :tangle "early-init.el" :comments no :padline no
+;;; early-init.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
+
 #+begin_src emacs-lisp :tangle "early-init.el"
   (setq custom-file (expand-file-name "custom.el" (concat (getenv "HOME") "/.emacs.d/")))
   (when (file-exists-p custom-file)
@@ -94,6 +105,10 @@ Emacs-solo showed me some performance hacks that seems to be valuable
 ** Entrypoint
 
 As I don't want to pass specific parameters to the Emacs start, I add a entrypoint script.
+
+#+begin_src emacs-lisp :tangle "init.el" :comments no :padline no
+;;; init.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
 
 #+begin_src emacs-lisp :tangle "init.el"
   (load (expand-file-name "build/init.el" user-emacs-directory)
@@ -173,6 +188,10 @@ hosts Emacs is executed on is located here.
 ** Personal Information
 If for some reason any application will need personal information,
 here they are ;-)
+
+#+begin_src emacs-lisp :tangle "build/modules/mh-core.el" :comments no :padline no
+;;; mh-core.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
 
 #+BEGIN_SRC emacs-lisp
   (setq user-full-name "Martin Homuth")
@@ -388,6 +407,10 @@ This section covers how Emacs looks and feels.
 
 I guess I set fonts manually.. Maybe there is a better way for this.
 
+#+begin_src emacs-lisp :tangle "build/modules/mh-ui.el" :comments no :padline no
+;;; mh-ui.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
+
 #+BEGIN_SRC emacs-lisp
   ;; TODO: add default font and fontsize
   (defvar mh-fontsize 12)
@@ -468,6 +491,10 @@ promising.
 This section covers how buffer editing and navigation is done.
 
 ** Ivy
+
+#+begin_src emacs-lisp :tangle "build/modules/mh-editing.el" :comments no :padline no
+;;; mh-editing.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
 
 #+BEGIN_SRC emacs-lisp
   (use-package counsel
@@ -550,18 +577,17 @@ From Sacha Chuas Configuration for testing
 #+BEGIN_SRC emacs-lisp
   (use-package yasnippet
     :ensure t
-    :diminish yas-minor-mode ;; used to remove mode line information that is not used
-    :init (yas-global-mode)
+    :diminish yas-minor-mode
+    :init
+    ;; Set the directory before enabling Yasnippet for the first time.
+    (setq yas-snippet-dirs
+          (list (expand-file-name "build/snippets/" user-emacs-directory)))
     :config
-    (progn
-      (yas-global-mode)
-      (add-hook 'hippie-expand-try-functions-list 'yas-hippie-try-expand)
-      (setq yas-key-syntaxes '("w_" "w_." "^ "))
-      (setq yas-snippet-dirs
-  	  (list (expand-file-name "build/snippets/" user-emacs-directory)))
-      (setq yas-expand-only-for-last-commands nil)
-      (yas-global-mode 1)
-      (bind-key "\t" 'hippie-expand yas-minor-mode-map)))
+    (add-hook 'hippie-expand-try-functions-list 'yas-hippie-try-expand)
+    (setq yas-key-syntaxes '("w_" "w_." "^ ")
+          yas-expand-only-for-last-commands nil)
+    (yas-global-mode 1)
+    (bind-key "\t" 'hippie-expand yas-minor-mode-map))
 #+END_SRC
 
 The following block defines modifications for the expansion of snippets.
@@ -1026,6 +1052,10 @@ enter. This is not bad per se, but not really what I would
 like. Following the great emacs news by Sacha Chua, I found [[http://xenodium.com/#drill-down-emacs-dired-with-dired-subtree][this]] on
 reddit:
 
+#+begin_src emacs-lisp :tangle "build/modules/mh-projects.el" :comments no :padline no
+;;; mh-projects.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
+
 #+BEGIN_SRC emacs-lisp
   (use-package dired-subtree
     :ensure t
@@ -1154,6 +1184,10 @@ This section covers the general org-mode configuration.
 As the most awesome people do, I too use org-mode! :)
 
 Thanks to Isa Mert Gurbuz (https://isamert.net/)
+
+#+begin_src emacs-lisp :tangle "build/modules/mh-org.el" :comments no :padline no
+;;; mh-org.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
 
 #+BEGIN_SRC emacs-lisp
   (use-package org
@@ -1466,6 +1500,10 @@ Thanks to [[https://diego.codes/post/blogging-with-org/][Diego Vicente]] for his
 starting point. For the time being I'm going to go with his
 configuration until the blog is somewhat running.
 
+#+begin_src emacs-lisp :tangle "build/modules/mh-org-publish.el" :comments no :padline no
+;;; mh-org-publish.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
+
 #+BEGIN_SRC emacs-lisp
   (use-package ox-publish
     :init
@@ -1527,6 +1565,10 @@ configuration until the blog is somewhat running.
 :header-args:emacs-lisp+: :tangle build/modules/mh-org-gtd.el
 :END:
 
+#+begin_src emacs-lisp :tangle "build/modules/mh-org-gtd.el" :comments no :padline no
+;;; mh-org-gtd.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
+
 #+begin_src emacs-lisp
   (setq org-gtd-update-ack "2.1.0")
   (setq org-gtd-update-ack "4.0.0")
@@ -1565,6 +1607,10 @@ configuration until the blog is somewhat running.
 :header-args:emacs-lisp+: :tangle build/modules/mh-org-roam.el
 :END:
 
+#+begin_src emacs-lisp :tangle "build/modules/mh-org-roam.el" :comments no :padline no
+;;; mh-org-roam.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
+
 #+begin_src emacs-lisp
   (use-package org-roam
     :after org
@@ -1602,6 +1648,10 @@ This section covers common settings and individual language modules.
 :END:
 
 *** yaml-mode
+
+#+begin_src emacs-lisp :tangle "build/modules/mh-prog.el" :comments no :padline no
+;;; mh-prog.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
 
 #+begin_src emacs-lisp
   (use-package yaml-mode
@@ -1753,6 +1803,10 @@ Find the ccls executable first
 *** Style adjustments
 Linux kernel coding style adjustments
 
+#+begin_src emacs-lisp :tangle "build/modules/mh-lang-c.el" :comments no :padline no
+;;; mh-lang-c.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
+
 #+BEGIN_SRC emacs-lisp
   (defun c-lineup-arglist-tabs-only ()
     "Line up argument lists by tabs, not spaces"
@@ -1800,7 +1854,9 @@ Use flycheck for syntax checking
       '(progn
          (flycheck-cstyle-setup)
          (flycheck-add-next-checker 'c/c++-cppcheck '(warning . cstyle))))
-    (global-flycheck-mode)
+    ;; Scratch buffers have no applicable checker with checkdoc disabled.
+    (setq flycheck-global-modes '(not lisp-interaction-mode))
+    (global-flycheck-mode 1)
     (add-hook 'c-mode-hook
               (lambda () (setq flycheck-gcc-include-path
                                (list "/usr/src/linux/include" ))))
@@ -1851,6 +1907,10 @@ Add compile keybinding and adjust initial command
 
 Finally fixing the indentation of my shell mode.
 
+#+begin_src emacs-lisp :tangle "build/modules/mh-lang-shell.el" :comments no :padline no
+;;; mh-lang-shell.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
+
 #+BEGIN_SRC emacs-lisp
   (defun martin-setup-sh-mode()
     "sh-mode and shell-mode customizations."
@@ -1877,6 +1937,10 @@ Use shellcheck
 :PROPERTIES:
 :header-args:emacs-lisp+: :tangle build/modules/mh-lang-go.el
 :END:
+
+#+begin_src emacs-lisp :tangle "build/modules/mh-lang-go.el" :comments no :padline no
+;;; mh-lang-go.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
 
 #+begin_src emacs-lisp
   (require 'project)
@@ -1925,6 +1989,10 @@ With st I experienced a rather large delay when opening files with
 emacsclient that initially showed some other buffer before switching
 to the desired file. The following hack should prevent this, for
 whatever reason.
+
+#+begin_src emacs-lisp :tangle "build/modules/mh-tools.el" :comments no :padline no
+;;; mh-tools.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
 
 #+begin_src emacs-lisp
   (if (not (assoc "xterm-256color" term-file-aliases))
@@ -2086,6 +2154,10 @@ to the system.
 This section handles the mail module.
 
 ** Notmuch
+
+#+begin_src emacs-lisp :tangle "build/modules/mh-mail.el" :comments no :padline no
+;;; mh-mail.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
 
 #+BEGIN_SRC emacs-lisp
   (use-package notmuch
