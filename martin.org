@@ -1381,6 +1381,10 @@ This section covers common settings and individual language modules.
 #+end_src
 
 *** bb-mode
+:PROPERTIES:
+:header-args:emacs-lisp+: :tangle no
+:END:
+
 
 Yocto Yocto Yocto
 
