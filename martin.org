@@ -459,7 +459,7 @@ refactored later for allowing different themes.
   (unless (package-installed-p 'gruvbox-theme)
     (package-refresh-contents)
     (package-install 'gruvbox-theme))
-  (load-theme 'gruvbox-light-soft t)
+  (load-theme 'gruvbox-dark-medium t)
   (setq-default cursor-type 'box)
 #+END_SRC
 
@@ -1668,24 +1668,26 @@ This section covers common settings and individual language modules.
 #+end_src
 
 *** bb-mode
-:PROPERTIES:
-:header-args:emacs-lisp+: :tangle no
-:END:
-
 
 Yocto Yocto Yocto
 
 https://github.com/mferland/bb-mode
 
 #+begin_src emacs-lisp
-  (add-to-list 'load-path "~/git/bb-mode")
+  (defun mh/ensure-bb-mode ()
+    (interactive)
+    (let ((dir "~/git/bb-mode"))
+      (unless (file-exists-p (concat dir "/bb-mode.el"))
+        (make-directory dir t)
+        (call-process "git" nil nil nil "clone"
+  		    "https://github.com/mferland/bb-mode.git" dir))))
 
-  (require 'bb-mode)
-  (setq auto-mode-alist (cons '("\\.bb$" . bb-mode) auto-mode-alist))
-  (setq auto-mode-alist (cons '("\\.inc$" . bb-mode) auto-mode-alist))
-  (setq auto-mode-alist (cons '("\\.bbappend$" . bb-mode) auto-mode-alist))
-  (setq auto-mode-alist (cons '("\\.bbclass$" . bb-mode) auto-mode-alist))
-  (setq auto-mode-alist (cons '("\\.conf$" . bb-mode) auto-mode-alist))
+  (use-package bb-mode
+    :load-path "~/git/bb-mode"
+    :init
+    (mh/ensure-bb-mode)
+    (dolist (ext '(".bb" ".inc" ".bbappend" ".bbclass" ".conf"))
+      (add-to-list 'auto-mode-alist (cons (concat "\\" ext "$") 'bb-mode))))
 #+end_src
 
 When editing bitbake recipes it is very often the case that a variable contains many elements. Best practice is to fill
