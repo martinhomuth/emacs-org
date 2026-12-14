@@ -1793,6 +1793,14 @@ Linux kernel coding style adjustments
   (add-hook 'c-mode-common-hook 'mh-c-mode-setup)
 #+END_SRC
 
+To detect the existing style in a file, use the dtrt-indent package.
+
+#+begin_src emacs-lisp
+  (use-package dtrt-indent
+    :ensure t
+    :hook (c-mode-common . dtrt-indent-mode))
+#+end_src
+
 Use flycheck for syntax checking
 
 #+BEGIN_SRC emacs-lisp
