@@ -1888,15 +1888,13 @@ Finally fixing the indentation of my shell mode.
 #+end_src
 
 #+BEGIN_SRC emacs-lisp
-  (defun martin-setup-sh-mode()
+  (defun mh-shell-setup ()
     "sh-mode and shell-mode customizations."
-    (interactive)
-    (lambda()
-      (setq indent-tabs-mode nil)
-      (setq tab-width 4)))
+    (setq indent-tabs-mode nil)
+    (setq tab-width 4))
 
-  (add-hook 'sh-mode-hook 'martin-setup-sh-mode)
-  (add-hook 'shell-mode-hook 'martin-setup-sh-mode)
+  (add-hook 'sh-mode-hook 'mh-shell-setup)
+  (add-hook 'shell-mode-hook 'mh-shell-setup)
 #+END_SRC
 
 Use shellcheck
