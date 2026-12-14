@@ -1783,40 +1783,14 @@ Linux kernel coding style adjustments
 #+end_src
 
 #+BEGIN_SRC emacs-lisp
-  (defun c-lineup-arglist-tabs-only ()
-    "Line up argument lists by tabs, not spaces"
-    (let* ((anchor (c-langelem-pos c-syntactic-element))
-           (column (c-langelem-2nd-pos c-syntactic-element))
-           (offset (- (1+ column) anchor))
-           (steps (floor offset c-basic-offset)))
-      (* (max steps 1)
-         c-basic-offset)))
-
-  (defun my/general-c-mode-configuration ()
-    (setq c-basic-offset 8
-          cdefault-style "linux"
-          tab-width 8
-          indent-tabs-mode nil
-          c-set-style "linux-tabs-only")
+  (defun mh-c-mode-setup ()
+    (c-set-style "linux")
+    (setq-local c-basic-offset 4
+                tab-width 4
+  	      indent-tabs-mode nil)
     (define-key c-mode-base-map (kbd "RET") 'newline-and-indent))
 
-  (defun my/general-c++-mode-configuration ()
-    (setq c-basic-offset 4
-          tab-width 4
-          indent-tabs-mode nil)
-    (define-key c-mode-base-map (kbd "RET") 'newline-and-indent))
-
-  (add-hook 'c-mode-common-hook 'my/general-c-mode-configuration)
-  (add-hook 'c++-mode-hook 'my/general-c++-mode-configuration)
-  (add-hook 'c-mode-common-hook
-            (lambda ()
-              ;; Add kernel style
-              (c-add-style
-               "linux-tabs-only"
-               '("linux" (c-offsets-alist
-                          (arglist-cont-nonempty
-                           c-lineup-gcc-asm-reg
-                           c-lineup-arglist-tabs-only))))))
+  (add-hook 'c-mode-common-hook 'mh-c-mode-setup)
 #+END_SRC
 
 Use flycheck for syntax checking
