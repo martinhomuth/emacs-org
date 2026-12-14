@@ -415,10 +415,15 @@ I guess I set fonts manually.. Maybe there is a better way for this.
 #+end_src
 
 #+BEGIN_SRC emacs-lisp
-  ;; TODO: add default font and fontsize
   (defvar mh-fontsize 12)
   (add-to-list 'default-frame-alist
-               `(font . ,(concat "Iosevka Term-" (number-to-string mh-fontsize))))
+               `(font . ,(format "monospace-%d" mh-fontsize)))
+
+  (dolist (range '((#xe000 . #xf8ff)
+                   (#xf0000 . #xffffd)))
+    (set-fontset-font t range
+                      (font-spec :family "Symbols Nerd Font Mono")
+                      nil 'prepend))
 
   ;; Treat clipboard as UTF-8 string first
   (setq x-select-request-type '(UTF8_STRING COMPOUND_TEXT TEXT STRING))
