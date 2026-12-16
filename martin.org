@@ -377,8 +377,6 @@ when in window system.
   (global-set-key (kbd "M-O") 'mh-prev-other-window)
   (global-set-key (kbd "M-SPC") 'mark-sexp)
   (global-unset-key "\C-xf")
-  (global-set-key (kbd "C-x g") 'magit-status)
-  (global-set-key (kbd "C-x b") 'magit-blame-echo)
   (global-set-key (kbd "C-x C-b") 'switch-to-buffer)
   (global-set-key (kbd "C-+") 'text-scale-increase)
   (global-set-key (kbd "C--") 'text-scale-decrease)
@@ -800,9 +798,12 @@ repositories.
 #+BEGIN_SRC emacs-lisp
   (use-package magit
     :ensure t
-    :init
-    (setq magit-auto-revert-mode nil)
-    (setq magit-last-seen-setup-instructions "1.4.0"))
+    :bind
+    (("C-x g" . magit-status)
+     ("C-c g b" . magit-blame-addition))
+    :custom
+    (magit-auto-revert-mode nil)
+    (magit-last-seen-setup-instructions "1.4.0"))
 #+END_SRC
 
 The default behavior of emacs is to ask whether to follow symbolic
