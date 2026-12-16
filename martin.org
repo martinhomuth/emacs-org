@@ -1555,6 +1555,10 @@ Use shellcheck
 :header-args:emacs-lisp+: :tangle build/modules/mh-tools.el
 :END:
 
+#+begin_src emacs-lisp :tangle "build/modules/mh-tools.el" :comments no :padline no
+;;; mh-tools.el --- Generated configuration -*- lexical-binding: nil; -*-
+#+end_src
+
 In this section specific tools that are deemed to be productive are configured.
 
 ** Timeclock
