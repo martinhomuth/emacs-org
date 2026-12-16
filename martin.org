@@ -1698,6 +1698,31 @@ to the system.
        )))
 #+end_src
 
+** Serial Terminal
+
+   Instead of using gnu screen I switched to emacs own serial terminal.
+
+   #+begin_src emacs-lisp
+     (use-package term
+       :ensure nil
+       :bind ("C-c s" . mh-serial-term)
+       :hook (term-mode . mh-term-setup)
+       :custom
+       (term-buffer-maximum-size 500000)
+       :config
+       (defun mh-term-setup ()
+         (setq-local show-trailing-whitespace nil))
+
+       (defun mh-serial-term (port)
+         "Open a serial terminal at 115200 baud."
+         (interactive
+          (list (read-file-name "Serial device: "
+                                "/dev/"
+                                "/dev/ttyUSB0"
+                                t)))
+         (serial-term port 115200)))
+   #+end_src
+
 ** Module provisioning
 #+begin_src emacs-lisp
   (provide 'mh-tools)
