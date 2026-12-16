@@ -447,10 +447,12 @@ For now I use the same theme for all my machines. This will be
 refactored later for allowing different themes.
 
 #+BEGIN_SRC emacs-lisp
-  (unless (package-installed-p 'gruvbox-theme)
-    (package-refresh-contents)
-    (package-install 'gruvbox-theme))
-  (load-theme 'gruvbox-dark-medium t)
+  (use-package gruvbox-theme
+    :ensure t
+    :no-require t
+    :config
+    (load-theme 'gruvbox-dark-medium t))
+
   (setq-default cursor-type 'box)
 #+END_SRC
 
