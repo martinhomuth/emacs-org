@@ -251,9 +251,6 @@ to bother remote files too much slowing down tramp.
 
 #+BEGIN_SRC emacs-lisp
   (tooltip-mode -1)
-  (tool-bar-mode -1)
-  (menu-bar-mode -1)
-  (scroll-bar-mode -1)
   (line-number-mode t)
   (column-number-mode t)
   (setq display-line-numbers-width 4)
@@ -395,33 +392,45 @@ when in window system.
 :header-args:emacs-lisp+: :tangle build/modules/mh-ui.el
 :END:
 
-This section covers how Emacs looks and feels.
-
-** Emacs Fonts and Locale
-
-I guess I set fonts manually.. Maybe there is a better way for this.
-
 #+begin_src emacs-lisp :tangle "build/modules/mh-ui.el" :comments no :padline no
 ;;; mh-ui.el --- Generated configuration -*- lexical-binding: nil; -*-
 #+end_src
 
-#+BEGIN_SRC emacs-lisp
-  (defvar mh-fontsize 12)
-  (add-to-list 'default-frame-alist
-               `(font . ,(format "monospace-%d" mh-fontsize)))
+This section covers how Emacs looks and feels.
 
-  (dolist (range '((#xe000 . #xf8ff)
-                   (#xf0000 . #xffffd)))
-    (set-fontset-font t range
-                      (font-spec :family "Symbols Nerd Font Mono")
-                      nil 'prepend))
+** Graphical Frame Setup
 
-  ;; Treat clipboard as UTF-8 string first
-  (setq x-select-request-type '(UTF8_STRING COMPOUND_TEXT TEXT STRING))
-#+END_SRC
+   #+begin_src emacs-lisp
+     (add-to-list 'default-frame-alist '(vertical-scroll-bars . nil))
+     (add-to-list 'default-frame-alist '(horizontal-scroll-bars . nil))
+     (add-to-list 'default-frame-alist '(tool-bar-lines . 0))
+     (add-to-list 'default-frame-alist '(menu-bar-lines . 0))
+   #+end_src
 
-#+RESULTS:
-: t
+*** Fonts
+
+    #+begin_src emacs-lisp
+      (defvar mh-fontsize 12)
+      (add-to-list 'default-frame-alist
+                   `(font . ,(format "monospace-%d" mh-fontsize)))
+
+    #+end_src
+
+*** Fontsets
+
+    #+begin_src emacs-lisp
+      (defun mh-ui-setup-frame (frame)
+        "Configure graphical FRAME."
+        (when (display-graphic-p frame)
+          (with-selected-frame frame
+            (set-fontset-font t 'symbol
+                             (font-spec :family "Noto Sans Symbols")))))
+
+      (add-hook 'after-make-frame-functions #'mh-ui-setup-frame)
+
+      ;; Configure already existing frames.
+      (mapc #'mh-ui-setup-frame (frame-list))
+    #+end_src
 
 ** Window Handling
 
