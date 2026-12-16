@@ -377,7 +377,6 @@ when in window system.
   (global-set-key (kbd "C-+") 'text-scale-increase)
   (global-set-key (kbd "C--") 'text-scale-decrease)
   (global-set-key (kbd "C-c o") 'ff-find-other-file)
-  (global-set-key (kbd "C-x r l") 'counsel-bookmark)
   (global-set-key (kbd "<f1>") 'vterm)
   (global-set-key (kbd "M-u") 'upcase-dwim)
   (global-set-key (kbd "M-l") 'downcase-dwim)
@@ -484,50 +483,54 @@ promising.
 :header-args:emacs-lisp+: :tangle build/modules/mh-editing.el
 :END:
 
-This section covers how buffer editing and navigation is done.
-
-** Ivy
+My new more native approach in editing consists of vertico, consult, orderless and marginalia.
 
 #+begin_src emacs-lisp :tangle "build/modules/mh-editing.el" :comments no :padline no
 ;;; mh-editing.el --- Generated configuration -*- lexical-binding: nil; -*-
 #+end_src
 
-#+BEGIN_SRC emacs-lisp
-  (use-package counsel
-    :ensure t)
-  (use-package ivy :ensure t
-    :diminish (ivy-mode . "")
-    :config
-    (ivy-mode 1)
-    ;; add ‘recentf-mode’ and bookmarks to ‘ivy-switch-buffer’.
-    (setq ivy-use-virtual-buffers t)
-    ;; number of result lines to display
-    (setq ivy-height 10)
-    ;; does not count candidates
-    (setq ivy-count-format "(%d/%d) ")
-    ;; no regexp by default
-    (setq ivy-initial-inputs-alist nil)
-    ;; configure regexp engine.
-    (setq ivy-re-builders-alist
-          ;; allow input not in order
-          '((t   . ivy--regex-ignore-order)))
-    (setq swiper-stay-on-quit t)
-    :bind (("C-S-s" . 'swiper)
-           ("C-S-r" . 'swiper)
-           ("M-x" . 'counsel-M-x)
-           ("C-x C-f" . 'counsel-find-file)
-           ("M-y" . 'counsel-yank-pop)
-           ("C-h a" . 'counsel-apropos)
-           ("C-h v" . 'counsel-describe-variable)
-           ("C-h f" . 'counsel-describe-function)
-           ("C-h u" . 'counsel-unicode-char)
-           ("C-x b" . 'counsel-switch-buffer)
-           ("C-c j" . 'counsel-git-grep)
-           ))
-  (use-package ivy-hydra
-    :ensure t
-    :after (ivy hydra))
-#+END_SRC
+** Vertico
+
+   #+begin_src emacs-lisp
+     (use-package vertico
+       :ensure t
+       :custom
+       (vertico-count 10)
+       :init
+       (vertico-mode 1))
+   #+end_src
+
+** Orderless
+
+   #+begin_src emacs-lisp
+     (use-package orderless
+       :ensure t
+       :custom
+       (completion-styles '(orderless basic))
+       (completion-category-defaults nil)
+       (completion-category-overrides
+        '((file (styles basic partial-completion)))))
+   #+end_src
+
+** Marginalia
+
+   #+begin_src emacs-lisp
+     (use-package marginalia
+       :ensure t
+       :init
+       (marginalia-mode 1))
+   #+end_src
+
+** Consult
+
+   #+begin_src emacs-lisp
+     (use-package consult
+       :ensure t
+       :bind (("C-x b"   . consult-buffer)
+              ("C-x r l" . consult-bookmark)
+              ("M-y"     . consult-yank-pop)
+              ("C-c j"   . consult-git-grep)))
+   #+end_src
 
 ** Hydra
 
